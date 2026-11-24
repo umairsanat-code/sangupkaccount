@@ -100,6 +100,14 @@
     </ul>
 </li>
 
+{{-- Ticket Rebranding: visible to every logged-in user (admin and staff) --}}
+<li class="nav-item">
+    <a href="{{ route('ticket_rebranding.index') }}" class="nav-link {{ request()->is('ticket-rebranding*') ? 'active-nav' : '' }}">
+        <i class="nav-icon fas fa-ticket-alt"></i>
+        <p>Ticket Rebranding</p>
+    </a>
+</li>
+
 @role('admin')
  <li class="nav-item has-treeview {{ request()->is('visa-umrah*') ? 'menu-open' : '' }}">
     <a href="#" class="nav-link {{ request()->is('visa-umrah*') ? 'active-nav' : '' }}">

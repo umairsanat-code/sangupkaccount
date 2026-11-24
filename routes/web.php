@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\VisaUmrahDocumentController;
 use App\Http\Controllers\Admin\VisaUmrahExpenseController;
 use App\Http\Controllers\Admin\VisaUmrahDashboardController;
 use App\Http\Controllers\Admin\VisaUmrahReportController;
+use App\Http\Controllers\Admin\TicketRebrandingController;
 
 
 /*
@@ -265,6 +266,12 @@ Route::get('/test-email', function () {
     return "Test email sent to sanat.saad@gmail.com";
 });
 Route::middleware(['auth'])->group(function () {
+    /*============================ Ticket Rebranding (all logged-in users) ========================== */
+    Route::get('/ticket-rebranding', [TicketRebrandingController::class, 'index'])->name('ticket_rebranding.index');
+    Route::get('/ticket-rebranding/app/{path?}', [TicketRebrandingController::class, 'file'])
+        ->where('path', '.*')
+        ->name('ticket_rebranding.file');
+
 Route::resource('daily_report',DailySaleTicketController::class);
     Route::post('/daily-report/update-status', [DailySaleTicketController::class, 'updateStatus'])->name('daily_report.update_status');
     Route::post('/ticket/payment/store',

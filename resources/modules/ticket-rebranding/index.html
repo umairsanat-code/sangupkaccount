@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ticket Rebranding</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b3b60'/%3E%3Cpath d='M7 18l18-7-4 12-5-3-3 4-1-5z' fill='%23f5a623'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/app.css?v=1.3.0">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M7 18l18-7-4 12-5-3-3 4-1-5z" fill="#f5a623"/></svg>
+      <div>
+        <h1>Ticket Rebranding</h1>
+        <p>Put your agency's branding on airline tickets in seconds</p>
+      </div>
+    </div>
+    <span class="privacy" title="Tickets are processed inside this browser. Nothing is uploaded to the server.">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      Private: tickets never leave your computer
+    </span>
+  </header>
+
+  <main class="layout">
+    <!-- ============ FORM ============ -->
+    <form id="form" class="panel form" autocomplete="off" novalidate>
+      <section class="field">
+        <label class="label" for="ticket">Select Ticket <span class="req">*</span></label>
+        <div id="drop" class="drop" tabindex="0" role="button" aria-label="Select or drop a ticket PDF">
+          <input id="ticket" type="file" accept="application/pdf,.pdf" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 18v-6 M9 15l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div>
+            <strong id="dropTitle">Drop ticket PDF here or click to choose</strong>
+            <small id="dropSub">ViewTrip, Sabre, Amadeus or agency-portal tickets</small>
+          </div>
+        </div>
+      </section>
+
+      <div class="divider"><span>Agency details</span><em>Saved defaults load automatically</em></div>
+
+      <section class="field">
+        <label class="label" for="agencyName">Agency Name <span class="req">*</span></label>
+        <input id="agencyName" type="text" maxlength="80" dir="auto" placeholder="e.g. Sky High Travels">
+      </section>
+      <div class="grid2">
+        <section class="field">
+          <label class="label" for="agencyNumber">Agency Number</label>
+          <input id="agencyNumber" type="text" maxlength="60" dir="auto" placeholder="e.g. +92 300 1234567">
+        </section>
+        <section class="field">
+          <label class="label" for="agencyNumber2">Agency Number 2 <small>(optional)</small></label>
+          <input id="agencyNumber2" type="text" maxlength="60" dir="auto" placeholder="e.g. +34 631 028 871">
+        </section>
+      </div>
+      <section class="field">
+        <label class="label" for="agencyAddress">Agency Address</label>
+        <textarea id="agencyAddress" rows="3" dir="auto" maxlength="240" placeholder="Office 12, Blue Area&#10;Islamabad, Pakistan"></textarea>
+      </section>
+      <section class="field">
+        <span class="label">Agency Logo</span>
+        <div class="logo-row">
+          <div id="logoPreview" class="logo-preview" aria-live="polite"><span>No logo</span></div>
+          <div class="logo-actions">
+            <label class="btn btn-ghost btn-sm" for="logo">Choose image</label>
+            <input id="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
+            <button id="logoRemove" class="btn btn-link btn-sm" type="button" hidden>Remove</button>
+            <small class="hint">PNG with transparent background works best</small>
+          </div>
+        </div>
+      </section>
+      <section class="field">
+        <label class="label" for="notes">Instructions / Notes <small>(shown in the footer · English, Urdu, Spanish)</small></label>
+        <textarea id="notes" rows="7" dir="auto" maxlength="1500" placeholder="e.g. Please arrive at the airport 3 hours before departure. Carry your passport and visa."></textarea>
+      </section>
+      <div class="grid2">
+        <section class="field">
+          <label class="label" for="bgColor">Background colour</label>
+          <div class="color">
+            <input id="bgColor" type="color" value="#0b3b60">
+            <input id="bgColorHex" type="text" value="#0b3b60" maxlength="7" aria-label="Background colour hex">
+          </div>
+        </section>
+        <section class="field">
+          <label class="label" for="textColor">Text Colour</label>
+          <div class="color">
+            <input id="textColor" type="color" value="#ffffff">
+            <input id="textColorHex" type="text" value="#ffffff" maxlength="7" aria-label="Text colour hex">
+          </div>
+        </section>
+      </div>
+      <div class="swatch" id="swatch" aria-hidden="true"><b>Your Agency</b><span>Header &amp; footer preview</span></div>
+
+      <details class="advanced">
+        <summary>Advanced options</summary>
+        <section class="field">
+          <label class="label" for="oldKeywords">Old agency words to detect <small>(optional, comma separated)</small></label>
+          <input id="oldKeywords" type="text" placeholder="e.g. SANGU, PLANET TOURS, 631028871">
+          <small class="hint">Extra safety net: any line with these words elsewhere in the ticket is also replaced, unless it also contains booking data.</small>
+        </section>
+        <label class="check"><input id="autoConvert" type="checkbox" checked> Convert automatically when a ticket is selected</label>
+        <label class="check"><input id="flatten" type="checkbox"> Secure output: flatten pages to images (removes the old hidden text completely; text in the PDF can no longer be selected)</label>
+      </details>
+
+      <div class="actions">
+        <button id="convert" class="btn btn-primary" type="submit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Convert ticket
+        </button>
+        <div class="defaults">
+          <button id="saveDefaults" class="btn btn-ghost" type="button">Save as default</button>
+          <button id="clearDefaults" class="btn btn-link" type="button">Restore original</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- ============ PREVIEW ============ -->
+    <section class="panel preview" aria-live="polite">
+      <div class="preview-head">
+        <div class="tabs" role="tablist">
+          <button id="tabNew" class="tab active" role="tab" aria-selected="true" type="button" disabled>Rebranded</button>
+          <button id="tabOld" class="tab" role="tab" aria-selected="false" type="button" disabled>Original</button>
+        </div>
+        <div class="preview-actions">
+          <button id="openPdf" class="btn btn-ghost btn-sm" type="button" disabled>Open PDF</button>
+          <a id="download" class="btn btn-primary btn-sm disabled" aria-disabled="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download PDF
+          </a>
+        </div>
+      </div>
+
+      <div id="status" class="status" hidden></div>
+      <div id="report" class="report" hidden></div>
+
+      <div id="pages" class="pages">
+        <div class="empty">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="6" width="40" height="52" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 18h24M20 26h24M20 34h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M38 44l14-6-3 10-4-2-3 3z" fill="currentColor"/></svg>
+          <h2>Your rebranded ticket will appear here</h2>
+          <ol>
+            <li>Fill in your agency details once and click <b>Save as default</b>.</li>
+            <li>Select a ticket PDF; it converts automatically.</li>
+            <li>Check the preview, then <b>Download PDF</b>.</li>
+          </ol>
+          <p class="muted">Only the old agency name, number, address and logo are replaced. Passenger and flight details are never changed.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="assets/vendor/pdf.min.js?v=1.3.0"></script>
+  <script src="assets/vendor/pdf-lib.min.js?v=1.3.0"></script>
+  <script src="assets/default-logo.js?v=1.3.0"></script>
+  <script src="assets/engine.js?v=1.3.0"></script>
+  <script src="assets/app.js?v=1.3.0"></script>
+</body>
+</html>
