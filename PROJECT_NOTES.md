@@ -164,7 +164,8 @@ Replaces the team's Google Sheet. Full details, file map and go-live steps are i
   re-importing a full dump, because production keeps receiving new data while we develop.
 - Production deploy previously ran via Bitbucket Pipelines + git-ftp (`bitbucket-pipelines.yml`).
 - **Update of 2026-12-01** (PNR Tracker, alerts, roles): either `php artisan migrate --force` or, without a terminal,
-  run [`database/sql/2026-12-01_production_update.sql`](database/sql/2026-12-01_production_update.sql) once in phpMyAdmin
-  (back up first). It is the same as the six pending migrations and records them in `migrations`; it was checked against a
-  copy of the production dump (same tables and data as running the migrations). Then clear the cache (`/config-clear` as
+  run [`database/sql/2026-12-01_production_update.sql`](database/sql/2026-12-01_production_update.sql) in phpMyAdmin
+  (back up first). It is the same as the six pending migrations and records them in `migrations`, and it is **safe to run
+  again**: done steps are skipped and the role setup is applied only once (later role changes are kept). Its last result
+  shows the state (all "yes", 6 of 6 = up to date). Checked against copies of the production dump in 5 states. Then clear the cache (`/config-clear` as
   SuperAdmin, or `php artisan optimize:clear`), because Spatie caches roles/permissions for 24 h.

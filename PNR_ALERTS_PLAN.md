@@ -173,8 +173,8 @@ Run the tests one folder at a time (PHPUnit 9 takes one path):
 1. **Back up the production database** (phpMyAdmin → Export).
 2. Upload the code. No new Composer packages are needed.
 3. Run `php artisan migrate --force` (6 migrations: 2 old ones as no-ops, PNR tracking, alert settings, roles), then
-   `php artisan optimize:clear`. **Without a terminal:** run `database/sql/2026-12-01_production_update.sql` once in
-   phpMyAdmin instead (same result), then sign in as the SuperAdmin and open `/config-clear` once.
+   `php artisan optimize:clear`. **Without a terminal:** run `database/sql/2026-12-01_production_update.sql` in
+   phpMyAdmin instead (same result, safe to run again), then sign in as the SuperAdmin and open `/config-clear` once.
 4. **Cron** (cPanel → Cron Jobs, every minute):
    `* * * * * cd /home/<user>/<app folder> && /usr/local/bin/php artisan schedule:run >/dev/null 2>&1`
    (with MultiPHP the binary may be `/opt/cpanel/ea-php81/root/usr/bin/php`).

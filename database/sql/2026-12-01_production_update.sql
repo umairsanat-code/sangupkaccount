@@ -10,9 +10,12 @@
 --   2026_12_01_000001_set_up_superadmin_admin_staff_roles            SuperAdmin / Admin / Staff + permissions
 --   2026_12_01_000002_make_booking_visibility_a_fixed_role_rule
 --
--- Use EITHER this file OR `php artisan migrate --force` on the server, not both.
+-- SAFE TO RUN AGAIN: every step checks what is already there and skips it. If `php artisan migrate --force`
+-- (or an earlier run of this file) already updated the database, it changes nothing. The role setup is only
+-- applied if it was never applied, so roles and permissions changed later in the app are left alone.
 --   1. Back up the database first (phpMyAdmin → Export → Quick → SQL).
---   2. Run this whole file ONCE (phpMyAdmin → select the database → Import, or SQL tab → paste → Go).
+--   2. Run this whole file (phpMyAdmin → select the database → Import, or SQL tab → paste → Go).
+--      The last result shows the state: everything "yes" / 6 of 6 means up to date.
 --   3. Then clear the app's cache (roles and permissions are cached for 24 h): sign in as the SuperAdmin
 --      (qa@techswivel.com) and open /config-clear once, or run `php artisan optimize:clear`.
 -- Starting roles: SuperAdmin = qa@techswivel.com, Admin = sanat.sango@gmail.com, everyone else = Staff.
@@ -36,16 +39,31 @@ ALTER TABLE `daily_sale_tickets` MODIFY `status` ENUM('booked','issue','reissue'
 -- ticket numbers like "157-2412345678", one or more per booking: text instead of a number
 ALTER TABLE `daily_sale_tickets` MODIFY `ticket_number` VARCHAR(255) NULL;
 
--- PNR-tracking columns
-ALTER TABLE `daily_sale_tickets`
-    ADD `airline_id` BIGINT UNSIGNED NULL AFTER `system`,
-    ADD `agent_id` BIGINT UNSIGNED NULL AFTER `airline_id`,
-    ADD `route` VARCHAR(100) NULL AFTER `agent_id`,
-    ADD `travel_date` DATE NULL AFTER `route`,
-    ADD `pax_count` SMALLINT UNSIGNED NULL AFTER `pax_name`,
-    ADD `customer_phone` VARCHAR(60) NULL AFTER `pax_count`,
-    ADD `ticketed_at` DATETIME NULL AFTER `ticket_number`,
-    ADD INDEX `dst_status_time_limit_index` (`status`, `time_limit`);
+-- PNR-tracking columns (each one only if it is missing)
+SET @sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'daily_sale_tickets' AND COLUMN_NAME = 'airline_id') = 0,
+    'ALTER TABLE `daily_sale_tickets` ADD `airline_id` BIGINT UNSIGNED NULL AFTER `system`', 'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'daily_sale_tickets' AND COLUMN_NAME = 'agent_id') = 0,
+    'ALTER TABLE `daily_sale_tickets` ADD `agent_id` BIGINT UNSIGNED NULL AFTER `airline_id`', 'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'daily_sale_tickets' AND COLUMN_NAME = 'route') = 0,
+    'ALTER TABLE `daily_sale_tickets` ADD `route` VARCHAR(100) NULL AFTER `agent_id`', 'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'daily_sale_tickets' AND COLUMN_NAME = 'travel_date') = 0,
+    'ALTER TABLE `daily_sale_tickets` ADD `travel_date` DATE NULL AFTER `route`', 'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'daily_sale_tickets' AND COLUMN_NAME = 'pax_count') = 0,
+    'ALTER TABLE `daily_sale_tickets` ADD `pax_count` SMALLINT UNSIGNED NULL AFTER `pax_name`', 'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'daily_sale_tickets' AND COLUMN_NAME = 'customer_phone') = 0,
+    'ALTER TABLE `daily_sale_tickets` ADD `customer_phone` VARCHAR(60) NULL AFTER `pax_count`', 'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'daily_sale_tickets' AND COLUMN_NAME = 'ticketed_at') = 0,
+    'ALTER TABLE `daily_sale_tickets` ADD `ticketed_at` DATETIME NULL AFTER `ticket_number`', 'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'daily_sale_tickets' AND INDEX_NAME = 'dst_status_time_limit_index') = 0,
+    'ALTER TABLE `daily_sale_tickets` ADD INDEX `dst_status_time_limit_index` (`status`, `time_limit`)', 'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- one spelling per booking system
 UPDATE `daily_sale_tickets` SET `system` = 'Amadeus', `updated_at` = `updated_at`
@@ -104,19 +122,23 @@ INSERT IGNORE INTO `app_settings` (`key`, `value`, `created_at`, `updated_at`) V
 --    Change roles afterwards on the Members page, permissions on Roles & permissions (SuperAdmin).
 -- -----------------------------------------------------------------------------------------------------
 
+-- Applied only once: if the roles were already set up (by this file or by `php artisan migrate`), every
+-- statement below that changes roles or who has them does nothing (@roles_done = 1).
+SET @roles_done := (SELECT COUNT(*) FROM `migrations` WHERE `migration` = '2026_12_01_000001_set_up_superadmin_admin_staff_roles');
+
 -- the three roles (the old "admin" role becomes "Admin" and keeps its id)
-UPDATE `roles` SET `name` = 'SuperAdmin', `updated_at` = NOW() WHERE `guard_name` = 'web' AND LOWER(`name`) = 'superadmin';
-UPDATE `roles` SET `name` = 'Admin',      `updated_at` = NOW() WHERE `guard_name` = 'web' AND LOWER(`name`) = 'admin';
-UPDATE `roles` SET `name` = 'Staff',      `updated_at` = NOW() WHERE `guard_name` = 'web' AND LOWER(`name`) = 'staff';
+UPDATE `roles` SET `name` = 'SuperAdmin', `updated_at` = NOW() WHERE `guard_name` = 'web' AND LOWER(`name`) = 'superadmin' AND @roles_done = 0;
+UPDATE `roles` SET `name` = 'Admin',      `updated_at` = NOW() WHERE `guard_name` = 'web' AND LOWER(`name`) = 'admin' AND @roles_done = 0;
+UPDATE `roles` SET `name` = 'Staff',      `updated_at` = NOW() WHERE `guard_name` = 'web' AND LOWER(`name`) = 'staff' AND @roles_done = 0;
 INSERT INTO `roles` (`name`, `guard_name`, `created_at`, `updated_at`)
     SELECT 'SuperAdmin', 'web', NOW(), NOW() FROM DUAL
-    WHERE NOT EXISTS (SELECT 1 FROM `roles` WHERE `guard_name` = 'web' AND LOWER(`name`) = 'superadmin');
+    WHERE NOT EXISTS (SELECT 1 FROM `roles` WHERE `guard_name` = 'web' AND LOWER(`name`) = 'superadmin') AND @roles_done = 0;
 INSERT INTO `roles` (`name`, `guard_name`, `created_at`, `updated_at`)
     SELECT 'Admin', 'web', NOW(), NOW() FROM DUAL
-    WHERE NOT EXISTS (SELECT 1 FROM `roles` WHERE `guard_name` = 'web' AND LOWER(`name`) = 'admin');
+    WHERE NOT EXISTS (SELECT 1 FROM `roles` WHERE `guard_name` = 'web' AND LOWER(`name`) = 'admin') AND @roles_done = 0;
 INSERT INTO `roles` (`name`, `guard_name`, `created_at`, `updated_at`)
     SELECT 'Staff', 'web', NOW(), NOW() FROM DUAL
-    WHERE NOT EXISTS (SELECT 1 FROM `roles` WHERE `guard_name` = 'web' AND LOWER(`name`) = 'staff');
+    WHERE NOT EXISTS (SELECT 1 FROM `roles` WHERE `guard_name` = 'web' AND LOWER(`name`) = 'staff') AND @roles_done = 0;
 
 SET @role_super := (SELECT `id` FROM `roles` WHERE `guard_name` = 'web' AND `name` = 'SuperAdmin' LIMIT 1);
 SET @role_admin := (SELECT `id` FROM `roles` WHERE `guard_name` = 'web' AND `name` = 'Admin' LIMIT 1);
@@ -150,10 +172,10 @@ SELECT p.`name`, 'web', NOW(), NOW() FROM (
 WHERE NOT EXISTS (SELECT 1 FROM `permissions` x WHERE x.`guard_name` = 'web' AND x.`name` = p.`name`);
 
 -- what each role can do (SuperAdmin needs none: it may do everything)
-DELETE FROM `role_has_permissions` WHERE `role_id` IN (@role_super, @role_admin, @role_staff);
+DELETE FROM `role_has_permissions` WHERE `role_id` IN (@role_super, @role_admin, @role_staff) AND @roles_done = 0;
 INSERT INTO `role_has_permissions` (`permission_id`, `role_id`)
     SELECT `id`, @role_admin FROM `permissions`
-    WHERE `guard_name` = 'web' AND `name` IN (
+    WHERE @roles_done = 0 AND `guard_name` = 'web' AND `name` IN (
         'module.dashboard',
         'module.members',
         'module.queries',
@@ -178,7 +200,7 @@ INSERT INTO `role_has_permissions` (`permission_id`, `role_id`)
     );
 INSERT INTO `role_has_permissions` (`permission_id`, `role_id`)
     SELECT `id`, @role_staff FROM `permissions`
-    WHERE `guard_name` = 'web' AND `name` IN ('module.queries', 'module.pnr_tracker', 'module.cash_book', 'module.ticket_rebranding');
+    WHERE @roles_done = 0 AND `guard_name` = 'web' AND `name` IN ('module.queries', 'module.pnr_tracker', 'module.cash_book', 'module.ticket_rebranding');
 
 -- one role per member: SuperAdmin = qa@techswivel.com (if that account doesn't exist: the first account
 -- that had the old admin role), Admin = sanat.sango@gmail.com, everyone else Staff
@@ -187,7 +209,7 @@ SET @fallback_super := COALESCE(
     (SELECT MIN(`model_id`) FROM `model_has_roles` WHERE `role_id` = @role_admin AND `model_type` = 'App\\Models\\User'),
     (SELECT MIN(`id`) FROM `users`)
 );
-DELETE FROM `model_has_roles` WHERE `model_type` = 'App\\Models\\User';
+DELETE FROM `model_has_roles` WHERE `model_type` = 'App\\Models\\User' AND @roles_done = 0;
 INSERT INTO `model_has_roles` (`role_id`, `model_type`, `model_id`)
 SELECT CASE
            WHEN LOWER(TRIM(u.`email`)) = 'qa@techswivel.com' OR (@has_qa = 0 AND u.`id` = @fallback_super) THEN @role_super
@@ -195,12 +217,14 @@ SELECT CASE
            ELSE @role_staff
        END,
        'App\\Models\\User', u.`id`
-FROM `users` u;
+FROM `users` u
+WHERE @roles_done = 0;
 
--- remove the old roles (seller, buyer, user, Test) and the old unused permissions
-DELETE FROM `model_has_roles` WHERE `role_id` NOT IN (@role_super, @role_admin, @role_staff);
-DELETE FROM `role_has_permissions` WHERE `role_id` NOT IN (@role_super, @role_admin, @role_staff);
-DELETE FROM `roles` WHERE `id` NOT IN (@role_super, @role_admin, @role_staff);
+-- remove the old roles (seller, buyer, user, Test) and any permission that is no longer used
+-- (the permission clean-up is always safe: the app only uses the 21 permissions listed here)
+DELETE FROM `model_has_roles` WHERE `role_id` NOT IN (@role_super, @role_admin, @role_staff) AND @roles_done = 0;
+DELETE FROM `role_has_permissions` WHERE `role_id` NOT IN (@role_super, @role_admin, @role_staff) AND @roles_done = 0;
+DELETE FROM `roles` WHERE `id` NOT IN (@role_super, @role_admin, @role_staff) AND @roles_done = 0;
 
 DELETE FROM `model_has_permissions` WHERE `permission_id` IN (
     SELECT `id` FROM `permissions` WHERE NOT (`guard_name` = 'web' AND `name` IN (
@@ -290,5 +314,17 @@ SELECT m.`migration`, @batch FROM (
     UNION ALL SELECT '2026_12_01_000002_make_booking_visibility_a_fixed_role_rule'
 ) AS m
 WHERE NOT EXISTS (SELECT 1 FROM `migrations` x WHERE x.`migration` = m.`migration`);
+
+-- -----------------------------------------------------------------------------------------------------
+-- 5. What the database has now: all "yes" and 6 of 6 = up to date
+-- -----------------------------------------------------------------------------------------------------
+SELECT
+    IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'daily_sale_tickets'
+        AND COLUMN_NAME IN ('airline_id', 'agent_id', 'route', 'travel_date', 'pax_count', 'customer_phone', 'ticketed_at')) = 7, 'yes', 'NO') AS `pnr_columns`,
+    IF((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME IN ('app_settings', 'pnr_alert_logs')) = 2, 'yes', 'NO') AS `alert_tables`,
+    (SELECT GROUP_CONCAT(`name` ORDER BY `name`) FROM `roles`) AS `roles`,
+    (SELECT COUNT(*) FROM `permissions`) AS `permissions`,
+    (SELECT COUNT(*) FROM `migrations` WHERE `migration` IN ('2026_03_01_112347_create_daily_sale_ticket_payments_table', '2026_04_13_000001_create_card_payments_table', '2026_11_24_000001_add_pnr_tracking_to_daily_sale_tickets', '2026_11_24_000002_create_app_settings_and_pnr_alert_logs_tables', '2026_12_01_000001_set_up_superadmin_admin_staff_roles', '2026_12_01_000002_make_booking_visibility_a_fixed_role_rule')) AS `migrations_of_6`;
 
 -- Done. Now clear the app's cache (see step 3 at the top).
