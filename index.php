@@ -11,10 +11,10 @@ $uri = urldecode(
     parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)
 );
 
-// This file allows us to emulate Apache's "mod_rewrite" functionality from the
-// built-in PHP web server. This provides a convenient way to test a Laravel
-// application without having installed a "real" web server software here.
-if ($uri !== '/' && file_exists(__DIR__.'/public'.$uri)) {
+// Built-in PHP web server only (local development: `php -S … index.php`): let it send the real file
+// from public/. On Apache (cPanel) the .htaccess serves those files; returning false there would send
+// an empty page instead of the file (that broke the CSS on 2026-12-01).
+if (PHP_SAPI === 'cli-server' && $uri !== '/' && file_exists(__DIR__.'/public'.$uri)) {
     return false;
 }
 

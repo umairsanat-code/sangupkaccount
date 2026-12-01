@@ -1,5 +1,20 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # The domain points at this folder, not at public/. Files that exist in public/ (css, js, images,
+    # fonts, favicon, …) are served straight from there, so /css/app.css is public/css/app.css.
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteCond %{DOCUMENT_ROOT}/public/$1 -f
+    RewriteRule ^(.*)$ public/$1 [L]
+
+    # Never serve the app's private files directly: its folders (logs, sessions, packages, code, config,
+    # database scripts), the notes / config files in this folder, and hidden files (.env, .git, …).
+    # /.well-known stays open for the SSL certificate renewal (AutoSSL).
+    RewriteRule ^(storage|vendor|bootstrap|app|config|database|resources|routes|tests|node_modules)(/|$) - [F,L]
+    RewriteRule ^[^/]+\.(md|sh|sql|xml|yml|yaml|json|lock|log|dist)$ - [F,L,NC]
+    RewriteRule ^\.(?!well-known/) - [F,L]
+
+    # Everything else goes to Laravel.
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
