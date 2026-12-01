@@ -20,6 +20,13 @@ use Yajra\DataTables\DataTables;
 
 class TicketController extends Controller
 {
+    /** Role-based: editing tickets needs "records.edit", deleting "records.delete" (Roles & permissions). */
+    public function __construct()
+    {
+        $this->middleware('can:records.edit')->only(['edit', 'update']);
+        $this->middleware('can:records.delete')->only('destroy');
+    }
+
 
     public function index(Request $request)
     {

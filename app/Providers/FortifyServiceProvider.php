@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Support\Access;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Laravel\Fortify\Fortify;
 use Illuminate\Support\Facades\Hash;
@@ -57,6 +59,11 @@ class FortifyServiceProvider extends ServiceProvider
 
             if ($user &&
                 Hash::check($request->password, $user->password)) {
+                // a banned member can't sign in (Members → Banned)
+                if (strcasecmp((string) $user->status, 'Banned') === 0) {
+                    throw ValidationException::withMessages([Fortify::username() => 'This account has been banned. Please ask an admin.']);
+                }
+
                 return $user;
             }
         });
@@ -64,13 +71,8 @@ class FortifyServiceProvider extends ServiceProvider
             return new class implements LoginResponseContract {
                 public function toResponse($request)
                 {
-                    $user = auth()->user();
-
-                    if ($user->hasRole('admin')) {
-                        return redirect()->intended('/');
-                    }
-
-                    return redirect()->away('http://testing_project.test/daily_report');
+                    // each role starts on the first page it can open (Dashboard, else Daily Cash Book, …)
+                    return redirect()->intended(Access::homeUrl(auth()->user()) ?? '/');
                 }
             };
         });

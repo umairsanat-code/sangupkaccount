@@ -1,13 +1,14 @@
 @extends('layouts.master')
+@section('title', 'Expenses')
 
 @section('content')
-    <div class="content-wrapper py-4">
-        <div class="container">
+    <div class="content-wrapper">
+        <div class="container-fluid pt-3">
 
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="fw-bold text-primary">📘 Expense List</h2>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3" style="gap:.75rem;">
+                <h1 class="h3 mb-0 font-weight-bold">Expenses</h1>
                 <button class="btn btn-success shadow-sm" data-toggle="modal" data-target="#createExpenseModal">
-                    ➕ Add New Expense
+                    <i class="fas fa-plus"></i> Add New Expense
                 </button>
             </div>
 
@@ -19,18 +20,19 @@
             {{-- Filter Section --}}
             <div class="card shadow-sm mb-4">
                 <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-lg-8 d-flex flex-wrap gap-3">
-                            <label class="fw-bold">Start Date:</label>
-                            <input type="date" id="startDate" class="form-control" style="width:160px">
-
-                            <label class="fw-bold">End Date:</label>
-                            <input type="date" id="endDate" class="form-control" style="width:160px">
-
-                            <button id="filterBtn" class="btn btn-primary px-4">🔍 Filter</button>
+                    <div class="row align-items-end">
+                        <div class="col-sm-6 col-lg-3 mb-2">
+                            <label for="startDate">Start Date</label>
+                            <input type="date" id="startDate" class="form-control">
                         </div>
-
-                        <div class="col-lg-4 mt-3 mt-lg-0 text-lg-end">
+                        <div class="col-sm-6 col-lg-3 mb-2">
+                            <label for="endDate">End Date</label>
+                            <input type="date" id="endDate" class="form-control">
+                        </div>
+                        <div class="col-sm-6 col-lg-2 mb-2">
+                            <button id="filterBtn" class="btn btn-primary btn-block"><i class="fas fa-filter"></i> Filter</button>
+                        </div>
+                        <div class="col-sm-6 col-lg-4 mb-2 text-lg-right">
                             <span class="d-block"><strong>Total Records:</strong> <span id="totalCount" class="text-info fw-bold">0</span></span>
                             <span class="d-block"><strong>Total Amount:</strong> <span id="totalAmount" class="text-success fw-bold">0.00</span></span>
                         </div>
@@ -180,13 +182,7 @@
 
 @section('script')
     <!-- DataTables + Buttons -->
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.1/css/jquery.dataTables.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.dataTables.min.css">
 
-    <script src="https://cdn.datatables.net/1.13.1/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.36/pdfmake.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.36/vfs_fonts.js"></script>
 
@@ -196,7 +192,7 @@
             var table = $('#expenseTable').DataTable({
                 processing: true,
                 serverSide: true,
-                dom: 'Blfrtip',
+                dom: DT_DOM,
                 lengthMenu: [[5, 10, 25, 50, 100, -1], [5, 10, 25, 50, 100, "All"]],
 
                 buttons: [

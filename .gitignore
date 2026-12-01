@@ -16,3 +16,9 @@ package-lock.json
 public/uploads
 .local.env
 .staging.env
+
+# Local dev tooling
+/.devtools
+
+# Local Claude Code preview config
+/.claude/

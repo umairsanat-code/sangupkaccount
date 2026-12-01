@@ -78,7 +78,7 @@
                             <tr>
                                 <th>ID</th>
                                 <th>Name</th>
-                                @if(\Illuminate\Support\Facades\Auth::id()==1)
+                                @if(\App\Support\Access::seesAllBookings(auth()->user()))
                                     <th>Created By</th>
 
                                 @endif
@@ -266,7 +266,7 @@
         });
     });
     $(document).ready(function() {
-        var isAdmin = {{ Auth::user()->hasRole('admin') ? 'true' : 'false' }};
+        var isAdmin = {{ \App\Support\Access::seesAllBookings(Auth::user()) ? 'true' : 'false' }};
 
         var columns = [
             { "data": "id" },

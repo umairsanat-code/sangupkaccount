@@ -59,14 +59,14 @@
                             title="Refund">
                         <i class="fas fa-undo"></i>
                     </button>
-                @if(auth()->id()=='1'|| auth()->id()=='2')
+                @can('records.edit')
                     <!-- Edit Button -->
                     <button class="btn btn-outline-primary btn-sm editTicketBtn"
                             data-id="{{ $ticket->id }}"
                             title="Edit Ticket">
                         <i class="fas fa-edit"></i>
                     </button>
-                    @endif
+                    @endcan
                     <!-- Payment History Button -->
                     <button class="btn btn-outline-info btn-sm paymentHistoryTicketBtn"
                             data-id="{{ $ticket->id }}"
@@ -75,14 +75,14 @@
                             title="Payment History">
                         <i class="fas fa-history"></i>
                     </button>
-                    @if(auth()->id()=='1')
+                    @can('records.delete')
                     <!-- Delete Button -->
                                 <button class="btn btn-outline-danger btn-sm deleteTicketBtn"
                                         data-id="{{ $ticket->id }}"
                                         title="Delete Ticket">
                                     <i class="fas fa-trash"></i>
                                 </button>
-                    @endif
+                    @endcan
                 </td>
             </tr>
         @endforeach

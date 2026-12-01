@@ -14,6 +14,13 @@ use Yajra\DataTables\Facades\DataTables;
 
 class VendorController extends Controller
 {
+    /** Role-based: editing needs "records.edit", deleting "records.delete" (Roles & permissions). */
+    public function __construct()
+    {
+        $this->middleware('can:records.edit')->only(['edit', 'update']);
+        $this->middleware('can:records.delete')->only('destroy');
+    }
+
 
     public function index(Request $request)
     {
@@ -47,14 +54,17 @@ class VendorController extends Controller
                     return $agent ? $agent->name : 'N/A'; // Return agent name or 'N/A' if not found
                 })
               ->addColumn('action', function ($row) {
-                       $btn =null;
-                  if (Auth::id()==1) {
+                       $btn = '';
+                  // role-based: Edit needs "records.edit", Delete "records.delete"
+                  if (auth()->user()->can('records.edit')) {
                       $btn = '<a href="' . route('vendors.payment.edit', $row->id) . '"
             class="btn btn-primary hover:bg-blue-600 text-white px-3 py-2 rounded">
             Edit
         </a>';
                   }
+                  if (auth()->user()->can('records.delete')) {
                     $btn .= '<button type="button" data-id="' . $row->id . '" class="delete btn btn-danger btn-sm">Delete</button>';
+                  }
                     return $btn;
                 })
                 ->rawColumns(['action', 'agent_name']) // Allows HTML for the action column

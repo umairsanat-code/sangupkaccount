@@ -1,26 +1,26 @@
 @extends('layouts.master')
+@section('title', 'Agents')
+@section('style')
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.6.0/dist/sweetalert2.min.css">
+
+@endsection
 
 @section('content')
     <div class="content-wrapper">
-<br>
-        <div class="container mt-4">
+        <div class="container-fluid pt-3">
 {{--            <div class="d-flex justify-content-between mb-3">--}}
 {{--                <!-- Create Agent Button -->--}}
 {{--                <button type="button" class="btn btn-primary float-right" data-toggle="modal" data-target="#addAgentModal">--}}
 {{--                    Create Agent--}}
 {{--                </button>--}}
 {{--            </div>--}}
-            <div class="d-flex justify-content-end mb-3">
-                <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#addAgentModal">
-                    Create Agent
-                </button>
-            </div>
-
             <!-- Card for Table -->
             <div class="card">
-                <div class="card-header">
-                    <h5>Agent List</h5>
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Agents</h5>
+                    <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#addAgentModal">
+                        <i class="fas fa-plus"></i> Create Agent
+                    </button>
                 </div>
                 <div class="card-body">
                     <table class="table table-bordered" id="agent-table">

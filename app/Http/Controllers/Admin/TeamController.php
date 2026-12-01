@@ -29,8 +29,10 @@ class TeamController extends Controller
 
     public function __construct()
     {
-//        $this->middleware(['role:admin']);
         $this->middleware(['auth']);
+        // role-based: editing customers needs "records.edit", deleting "records.delete" (Roles & permissions)
+        $this->middleware('can:records.edit')->only(['edit', 'update']);
+        $this->middleware('can:records.delete')->only(['delete', 'destroy']);
     }
 
     /**

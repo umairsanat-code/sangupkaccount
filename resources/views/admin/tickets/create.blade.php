@@ -1,6 +1,9 @@
 @extends('layouts.master')
 @section('title', 'Create Ticket')
+@section('style')
 <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
+
+@endsection
 
 @section('content')
 
@@ -297,12 +300,10 @@
                     </div>
                 </div>
             </div>
-
-
+</div>{{-- /.content-wrapper (was never closed) --}}
 
 @endsection
 @section('script')
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
 
             <script>

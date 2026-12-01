@@ -15,6 +15,13 @@ use Carbon\Carbon;
 
 class AgencyController extends Controller
 {
+    /** Role-based: editing needs "records.edit", deleting "records.delete" (Roles & permissions). */
+    public function __construct()
+    {
+        $this->middleware('can:records.edit')->only(['edit', 'update']);
+        $this->middleware('can:records.delete')->only('destroy');
+    }
+
     public function index(Request $request)
     {
         if ($request->ajax()) {
@@ -22,15 +29,15 @@ class AgencyController extends Controller
             return Datatables::of($data)
                 ->addIndexColumn()
                ->addColumn('action', function($row){
-                $authUserId = auth()->id(); // Logged-in user ki ID lein
-
                 $btn = '';
 
-                // Sirf user ID 1 ke liye Edit aur Delete buttons dikhayen
-                if ($authUserId == 1) {
+                // role-based: Edit needs "records.edit", Delete "records.delete"
+                if (auth()->user()->can('records.edit')) {
                     $btn .= '<button type="button" data-id="'.$row->id.'" class="edit btn btn-success btn-sm">Edit</button>';
+                }
+                if (auth()->user()->can('records.delete')) {
                     $btn .= '<button type="button" data-id="'.$row->id.'" class="delete btn btn-danger btn-sm">Delete</button>';
-    }
+                }
 
     // View Tickets button sab users ke liye show hoga
     $btn .= '<button type="button" data-id="'.$row->id.'" class="view-details btn btn-info btn-sm">View Tickets</button>';

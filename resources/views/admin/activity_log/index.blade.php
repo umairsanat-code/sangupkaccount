@@ -3,7 +3,6 @@
 @section('title', 'Activity Log')
 
 @section('style')
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap5.min.css">
 <style>
     .badge-action { font-size: 0.75rem; padding: 5px 10px; border-radius: 20px; }
     .stat-card { border-radius: 14px; padding: 18px 22px; color: #fff; }
@@ -101,8 +100,6 @@
 @endsection
 
 @section('script')
-<script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
 
 <script>
 $(document).ready(function () {

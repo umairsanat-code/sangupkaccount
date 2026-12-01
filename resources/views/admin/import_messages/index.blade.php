@@ -1,7 +1,11 @@
 @extends('layouts.master')
+@section('title', 'Messages')
+@section('style')
 <!-- Select2 CSS -->
 <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.6.0/dist/sweetalert2.min.css">
+
+@endsection
 
 @section('content')
     <div class="content-wrapper">
@@ -72,9 +76,6 @@
 
 @endsection
 @section('script')
-    <script src="https://cdn.datatables.net/1.13.1/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.1/js/dataTables.bootstrap5.min.js"></script>
-{{--    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>--}}
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.6.0/dist/sweetalert2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
     <script>
@@ -83,7 +84,6 @@
                 placeholder: "Search Ticket",
                 allowClear: true,
                 width: '100%',
-                color:black,
             });
         });
         document.addEventListener("DOMContentLoaded", function () {

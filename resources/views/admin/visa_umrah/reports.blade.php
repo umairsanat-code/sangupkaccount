@@ -27,15 +27,15 @@
                 <div class="card-body">
                     <form method="GET" action="{{ route('visa_umrah.reports') }}">
                         <div class="row">
-                            <div class="col-md-2">
+                            <div class="col-6 col-md-3 col-xl mb-2">
                                 <label>From Date</label>
                                 <input type="date" name="date_from" class="form-control form-control-sm" value="{{ $filter['date_from'] }}">
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-6 col-md-3 col-xl mb-2">
                                 <label>To Date</label>
                                 <input type="date" name="date_to" class="form-control form-control-sm" value="{{ $filter['date_to'] }}">
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-6 col-md-3 col-xl mb-2">
                                 <label>Type</label>
                                 <select name="booking_type" class="form-control form-control-sm">
                                     <option value="">All</option>
@@ -43,7 +43,7 @@
                                     <option value="umrah" {{ $filter['booking_type'] == 'umrah' ? 'selected' : '' }}>Umrah</option>
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-6 col-md-3 col-xl mb-2">
                                 <label>Visa Country</label>
                                 <select name="visa_country" class="form-control form-control-sm">
                                     <option value="">All</option>
@@ -52,11 +52,11 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-6 col-md-3 col-xl mb-2">
                                 <label>Client</label>
                                 <input type="text" name="client_name" class="form-control form-control-sm" value="{{ $filter['client_name'] }}">
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-6 col-md-3 col-xl mb-2">
                                 <label>Agency</label>
                                 <select name="agency_id" class="form-control form-control-sm">
                                     <option value="">All</option>
@@ -65,7 +65,7 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-6 col-md-3 col-xl mb-2">
                                 <label>Status</label>
                                 <select name="status" class="form-control form-control-sm">
                                     <option value="">All</option>
@@ -74,7 +74,7 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-2 d-flex align-items-end">
+                            <div class="col-6 col-md-3 col-xl mb-2 d-flex align-items-end">
                                 <button class="btn btn-primary btn-sm mr-1"><i class="fas fa-filter"></i> Apply</button>
                                 <a href="{{ route('visa_umrah.reports') }}" class="btn btn-secondary btn-sm">Reset</a>
                             </div>
@@ -88,31 +88,31 @@
                 <div class="card-header bg-white"><h5 class="mb-0">Overall Profit / Loss</h5></div>
                 <div class="card-body">
                     <div class="row">
-                        <div class="col-lg-3 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
+                        <div class="col-lg-4 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
                             <small class="text-muted">Total Sales</small><h6>€{{ number_format($overall['total_sales'], 2) }}</h6>
                         </div></div>
-                        <div class="col-lg-3 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
+                        <div class="col-lg-4 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
                             <small class="text-muted">Client Received</small><h6 class="text-success">€{{ number_format($overall['client_received'], 2) }}</h6>
                         </div></div>
-                        <div class="col-lg-3 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
+                        <div class="col-lg-4 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
                             <small class="text-muted">Client Pending</small><h6 class="text-danger">€{{ number_format($overall['client_pending'], 2) }}</h6>
                         </div></div>
-                        <div class="col-lg-3 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
+                        <div class="col-lg-4 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
                             <small class="text-muted">Agency Payable</small><h6>€{{ number_format($overall['total_agency_payable'], 2) }}</h6>
                         </div></div>
-                        <div class="col-lg-3 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
+                        <div class="col-lg-4 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
                             <small class="text-muted">Agency Paid</small><h6>€{{ number_format($overall['agency_paid'], 2) }}</h6>
                         </div></div>
-                        <div class="col-lg-3 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
+                        <div class="col-lg-4 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
                             <small class="text-muted">Agency Pending</small><h6 class="text-danger">€{{ number_format($overall['agency_pending'], 2) }}</h6>
                         </div></div>
-                        <div class="col-lg-3 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
+                        <div class="col-lg-4 col-md-4 col-6"><div class="border rounded p-2 text-center bg-light mb-2">
                             <small class="text-muted">Expenses</small><h6>€{{ number_format($overall['expenses'], 2) }}</h6>
                         </div></div>
-                        <div class="col-lg-3 col-md-4 col-6"><div class="border rounded p-2 text-center bg-success text-white mb-2">
+                        <div class="col-lg-4 col-md-4 col-6"><div class="border rounded p-2 text-center bg-success text-white mb-2">
                             <small>Gross Profit</small><h6>€{{ number_format($overall['gross_profit'], 2) }}</h6>
                         </div></div>
-                        <div class="col-lg-3 col-md-4 col-6"><div class="border rounded p-2 text-center bg-primary text-white mb-2">
+                        <div class="col-lg-4 col-md-4 col-6"><div class="border rounded p-2 text-center bg-primary text-white mb-2">
                             <small>Net Profit</small><h6>€{{ number_format($overall['net_profit'], 2) }}</h6>
                         </div></div>
                     </div>
@@ -269,8 +269,6 @@
 @endsection
 
 @section('script')
-    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
     <script>
         $(document).ready(function () {
             ['clientLedgerTable', 'agencyLedgerTable', 'bookingProfitTable', 'hotelProfitTable', 'transportProfitTable'].forEach(function (id) {

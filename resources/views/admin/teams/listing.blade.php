@@ -302,12 +302,16 @@
                 { data: 'customer_pnr' },
                   {
                         data: null,
+                        orderable: false,
+                        className: 'text-nowrap', // buttons side by side instead of a tall stack
                         render: function(data, type, row) {
-                            let authUserId = {{ auth()->id() }}; // Laravel user ID
+                            // role-based: Edit needs "records.edit", Trash "records.delete"
+                            const canEdit = @json(auth()->user()->can('records.edit'));
+                            const canDelete = @json(auth()->user()->can('records.delete'));
 
                             let editDeleteButtons = '';
-                            if (authUserId == 1) {
-                                editDeleteButtons = `
+                            if (canEdit) {
+                                editDeleteButtons += `
                 <button class="btn btn-warning btn-sm action-btn editCustomer"
                     data-id="${row.id}"
                     data-name="${row.name}"
@@ -321,23 +325,12 @@ data-passport="${row.passport_no}"
 >
                     Edit
                 </button>
+            `;
+                            }
+                            if (canDelete) {
+                                editDeleteButtons += `
                 <button class="btn btn-danger btn-sm action-btn deleteCustomer" data-id="${row.id}">
                    Trash
-                </button>
-            `;
-                            } else if (authUserId == 2) {
-                                editDeleteButtons = `
-                <button class="btn btn-warning btn-sm action-btn editCustomer"
-                    data-id="${row.id}"
-                    data-name="${row.name}"
-                    data-email="${row.email}"
-                    data-phone="${row.phone}"
-                    data-pnr="${row.pnr}"
-                    data-customerpnr="${row.customer_pnr}"
-                    data-total="${row.total_customer}">
-                    data-id_card="${row.id_card}"
-data-passport="${row.passport_no}">
-                    Edit
                 </button>
             `;
                             }

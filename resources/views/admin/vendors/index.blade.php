@@ -1,23 +1,16 @@
 @extends('layouts.master')
+@section('title', 'Vendor Payments')
 @section('content')
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.6.0/dist/sweetalert2.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/jquery.dataTables.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.2.2/css/buttons.dataTables.min.css">
 
     <div class="content-wrapper">
-        <section class="content-header">
-            <div class="container-fluid mb-3">
-                <a href="{{url('vendors/payment')}}" class="btn btn-primary shadow-sm">
-                    <i class="fa fa-plus me-1"></i> Create Payment
-                </a>
-            </div>
-        </section>
-
-        <div class="container-fluid">
+        <div class="container-fluid pt-3">
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-gradient-primary text-white d-flex justify-content-between align-items-center">
                     <h4 class="mb-0">Vendor Payments</h4>
+                    <a href="{{url('vendors/payment')}}" class="btn btn-light btn-sm text-primary">
+                        <i class="fa fa-plus"></i> Create Payment
+                    </a>
                 </div>
                 <div class="card-body">
                     <!-- Filter Row -->
@@ -86,14 +79,9 @@
 @endsection
 
 @section('script')
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.1.36/build/pdfmake.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.1.36/build/vfs_fonts.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.html5.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script>
@@ -133,7 +121,7 @@
                         }},
                     { data: 'action', orderable:false, searchable:false }
                 ],
-                dom: '<"d-flex justify-content-start mb-2"Bf>rtip',
+                dom: DT_DOM,
                 lengthMenu: [[10, 25, 50, -1],[10, 25, 50, "All"]],
                 buttons: [
                     { extend: 'excelHtml5', text:'<i class="fa fa-file-excel me-1"></i> Excel', className:'btn btn-success btn-sm shadow-sm' },

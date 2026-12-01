@@ -1,5 +1,9 @@
 @extends('layouts.master')
+@section('title', 'Airlines')
+@section('style')
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.6.0/dist/sweetalert2.min.css">
+
+@endsection
 
 @section('content')
     <div class="content-wrapper p-3">
@@ -144,6 +148,7 @@
             </div>
         </div>
     </div>
+</div>{{-- /.content-wrapper (was never closed) --}}
 @endsection
 
 
@@ -151,12 +156,6 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.6.0/dist/sweetalert2.min.js"></script>
 
     <!-- DATATABLE + EXPORT PLUGINS -->
-    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
-            <script src="https://cdn.datatables.net/1.13.1/js/dataTables.bootstrap5.min.js"></script>
-            <script src="https://cdn.datatables.net/buttons/2.4.1/js/dataTables.buttons.min.js"></script>
-            <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.bootstrap5.min.js"></script>
-            <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
-            <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.print.min.js"></script>
             <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
             <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
             <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
@@ -175,9 +174,10 @@
                     { data: 'name', name: 'name' },
                     { data: 'code', name: 'code' },
                     { data: 'country', name: 'country' },
-                    { data: 'action', name: 'action', orderable: false, searchable: false },
+                    // Edit/Delete only for roles with records.edit / records.delete, so others don't see an empty column
+                    { data: 'action', name: 'action', orderable: false, searchable: false, visible: @json(auth()->user()->can('records.edit') || auth()->user()->can('records.delete')) },
                 ],
-                dom: 'Bfltip',
+                dom: DT_DOM,
                 buttons: [
                     {
                         extend: 'csvHtml5',

@@ -13,6 +13,12 @@ class CreateDailySaleTicketPaymentsTable extends Migration
      */
     public function up()
     {
+        // The table already exists on local/production databases (it was created before this
+        // migration was recorded), so only create it on a fresh database.
+        if (Schema::hasTable('daily_sale_ticket_payments')) {
+            return;
+        }
+
         Schema::create('daily_sale_ticket_payments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('daily_sale_ticket_id');

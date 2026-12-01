@@ -13,7 +13,9 @@ class DailySaleTicketPayment extends Model
         'amount',
         'payment_date',
         'payment_method',
-        'remarks'
+        'card_name',      // card / bank account for card and bank payments (CardPayment::BANK_NAMES)
+        'remarks',
+        'payment_stage',  // first, second, remaining (was silently dropped before it was listed here)
     ];
 
     public function ticket()

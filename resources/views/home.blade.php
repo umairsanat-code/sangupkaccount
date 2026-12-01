@@ -117,7 +117,7 @@
         </div>
     </div>
 
-    @if(auth()->id()=='1')
+    @can('finance.view')
     {{-- Reservation Today --}}
     <div class="col-12 col-sm-6 col-md-3">
         <div class="info-box bg-cyan">
@@ -139,7 +139,7 @@
             </div>
         </div>
     </div>
-    @endif
+    @endcan
 
     {{-- Total Expenses --}}
     <div class="col-12 col-sm-6 col-md-3">
@@ -152,7 +152,7 @@
         </div>
     </div>
 
-    @if(auth()->id()=='1')
+    @can('finance.view')
     {{-- Net Profit/Loss --}}
     <div class="col-12 col-sm-6 col-md-3">
         <div class="info-box bg-purple">
@@ -163,7 +163,7 @@
             </div>
         </div>
     </div>
-    @endif
+    @endcan
     {{-- Payment by Card --}}
 <div class="col-12 col-sm-6 col-md-3">
     <div class="info-box bg-gradient-indigo">
@@ -300,7 +300,7 @@
                     </div>
                 </div>
 
-                @if(auth()->id()=='1')
+                @can('finance.view')
                     {{-- Agent-wise Vendor Remaining (Super Admin Only) --}}
                     <div class="row">
                         <div class="col-lg-12">
@@ -334,7 +334,7 @@
                             </div>
                         </div>
                     </div>
-                @endif
+                @endcan
             </div>
         </section>
     </div>
@@ -611,7 +611,8 @@
                     labels: data.map(member => member.name),
                     datasets: [{
                         data: data.map(member => Number(member.earnings) || 0),
-                        backgroundColor: backgroundColors,
+                        // repeat the palette when there are more members than colours
+                        backgroundColor: data.map((member, i) => backgroundColors[i % backgroundColors.length]),
                         borderWidth: 1
                     }]
                 },
@@ -648,7 +649,9 @@
                             },
                             color: function (context) {
                                 // Contrast-based label color (black for light backgrounds, white for dark)
-                                const bgColor = context.dataset.backgroundColor[context.dataIndex];
+                                const colors = context.dataset.backgroundColor;
+                                const bgColor = Array.isArray(colors) ? colors[context.dataIndex % colors.length] : colors;
+                                if (typeof bgColor !== 'string' || bgColor.charAt(0) !== '#') return '#FFFFFF';
                                 const hex = bgColor.replace('#', '');
                                 const r = parseInt(hex.substring(0, 2), 16);
                                 const g = parseInt(hex.substring(2, 4), 16);

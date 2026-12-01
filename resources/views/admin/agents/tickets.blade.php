@@ -1,6 +1,4 @@
 @extends('layouts.master')
-<link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.2.2/css/buttons.dataTables.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
 @section('content')
     <div class="content-wrapper">
@@ -77,9 +75,6 @@
 
 @section('script')
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.html5.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.print.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/vfs_fonts.min.js"></script>
 
@@ -105,7 +100,7 @@
                     { data: 'pnr', name: 'pnr' },
                     { data: 'purchase_price', name: 'purchase_price' }
                 ],
-                dom: 'Blfrtip',  // Specifies the position of buttons and other elements
+                dom: DT_DOM,  // Specifies the position of buttons and other elements
                 lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "All"]], // Page length options
                 
                 buttons: [

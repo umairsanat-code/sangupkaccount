@@ -71,6 +71,7 @@ class Kernel extends HttpKernel
         'isSellerApproved' => \App\Http\Middleware\VerifiedSellerMiddleware::class,
         'artisan' => \App\Http\Middleware\ArtisanMiddleware::class,
         'artisan_view' => \App\Http\Middleware\ArtisanViewMiddleware::class,
-        'admin.only' => \App\Http\Middleware\RedirectIfNotAdmin::class,
+        // role-based page access (App\Support\Access): replaces the old admin.only check
+        'access' => \App\Http\Middleware\CheckAccess::class,
     ];
 }

@@ -9,6 +9,13 @@ use Yajra\DataTables\Facades\DataTables;
 
 class AirlineController extends Controller
 {
+    /** Role-based: editing needs "records.edit", deleting "records.delete" (Roles & permissions). */
+    public function __construct()
+    {
+        $this->middleware('can:records.edit')->only(['edit', 'update']);
+        $this->middleware('can:records.delete')->only('destroy');
+    }
+
     /**
      * Display a listing of the resource.
      *
@@ -22,13 +29,13 @@ class AirlineController extends Controller
             return Datatables::of($data)
                 ->addIndexColumn()
                 ->addColumn('action', function($row){
-                $authUserId = auth()->id(); // Get logged-in user ID
-            
                 $btn = '';
-            
-                // Sirf user ID 1 ke liye Edit aur Delete buttons dikhayen
-                if ($authUserId == 1) {
+
+                // role-based: Edit needs "records.edit", Delete "records.delete"
+                if (auth()->user()->can('records.edit')) {
                     $btn .= '<button type="button" data-id="'.$row->id.'" class="edit btn btn-success btn-sm">Edit</button>';
+                }
+                if (auth()->user()->can('records.delete')) {
                     $btn .= '<button type="button" data-id="'.$row->id.'" class="delete btn btn-danger btn-sm">Delete</button>';
                 }
             

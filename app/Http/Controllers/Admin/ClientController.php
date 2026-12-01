@@ -19,7 +19,7 @@ class ClientController extends Controller
         $user = Auth::user();
 
         // Check if the authenticated user is an admin
-        if ($user->hasRole('admin')) {
+        if (\App\Support\Access::seesAllBookings($user)) {
             // If the user is an admin, show all clients
             $clients = Client::where('status','active')->with('creator')->get();
         } else {

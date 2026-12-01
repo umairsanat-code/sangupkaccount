@@ -132,7 +132,9 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // Public sign-up is off (2026-12-01): members are added by an Admin / SuperAdmin on the Members page,
+        // with a role. Turning this back on lets anyone create an account (with no role, it can open nothing).
+        // Features::registration(),
         Features::resetPasswords(),
         // Features::emailVerification(),
         Features::updateProfileInformation(),

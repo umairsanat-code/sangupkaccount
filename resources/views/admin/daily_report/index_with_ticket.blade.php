@@ -1,11 +1,13 @@
 @extends('layouts.master')
 
+@section('title', 'Confirmed Tickets')
+
 @section('content')
 <div class="content-wrapper">
-    <div class="container-fluid">
+    <div class="container-fluid pt-3">
         <div class="card shadow-sm border-0">
             <div class="card-header bg-gradient-primary text-white d-flex justify-content-between align-items-center">
-                <h4 class="mb-0">Daily Sale Tickets</h4>
+                <h4 class="mb-0">Confirmed Tickets</h4>
                 <button id="exportExcelBtn" class="btn btn-success btn-sm">
                     <i class="fa fa-file-excel"></i> Export Excel
                 </button>
@@ -71,8 +73,6 @@
 @endsection
 
 @section('script')
-<script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>

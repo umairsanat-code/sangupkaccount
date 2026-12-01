@@ -21,6 +21,8 @@ use App\Http\Controllers\Admin\VisaUmrahExpenseController;
 use App\Http\Controllers\Admin\VisaUmrahDashboardController;
 use App\Http\Controllers\Admin\VisaUmrahReportController;
 use App\Http\Controllers\Admin\TicketRebrandingController;
+use App\Http\Controllers\Admin\PnrTrackerController;
+use App\Http\Controllers\Admin\PnrSettingsController;
 
 
 /*
@@ -40,8 +42,9 @@ Route::get('coming-soon', function () {
     return view('coming-soon');
 });
 
-Route::get('/', [App\Http\Controllers\HomeController::class, 'index']);
-Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
+// Dashboard: needs the Dashboard permission; everyone else is sent to the first page their role can open
+Route::get('/', [App\Http\Controllers\HomeController::class, 'index'])->middleware(['auth', 'access']);
+Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->middleware(['auth', 'access'])->name('home');
 
 
 Route::get('artisan-login', [App\Http\Controllers\ArtisanCommandController::class, 'configurationPassword'])->middleware('artisan_view');
@@ -50,7 +53,8 @@ Route::get('php_artisan', [App\Http\Controllers\ArtisanCommandController::class,
 Route::get('artisan', [App\Http\Controllers\ArtisanCommandController::class, 'index'])->middleware(['artisan_view','artisan']);
 Route::post('/webhook-sunny', [WhatsAppController::class, 'handleWebhook']);
 
-Route::group(['middleware' => ['auth', 'admin.only']], function () {
+// Role-based access: every page below needs the permission its URL maps to (App\Support\Access::PATHS).
+Route::group(['middleware' => ['auth', 'access']], function () {
     //whatsapp twilio route
     /*============================Admin auth routes goes here========================== */
     Route::get('categories', [\App\Http\Controllers\Admin\CategoryController::class, 'listing'])->name('categories.listing');
@@ -75,14 +79,10 @@ Route::group(['middleware' => ['auth', 'admin.only']], function () {
     Route::get('users/sellers/{id}/details', [\App\Http\Controllers\Admin\SellerController::class, 'get']);
     Route::get('users/sellers/{status}/{id}/status', [\App\Http\Controllers\Admin\SellerController::class, 'status']);
     Route::get('users/sellers/{status}/{id}/block', [\App\Http\Controllers\Admin\SellerController::class, 'block']);
-    /*============================Roles Management Module goes here========================== */
-    Route::get('roles', [\App\Http\Controllers\Admin\RoleController::class, 'listing'])->name('roles.listing');
-    Route::post('roles', [\App\Http\Controllers\Admin\RoleController::class, 'store'])->name('roles.store');
-    Route::delete('roles/{id}/delete', [\App\Http\Controllers\Admin\RoleController::class, 'delete']);
-    Route::delete('roles/{pid}/{rid}/permissions', [\App\Http\Controllers\Admin\RoleController::class, 'deletePermission']);
-    Route::get('roles/{id}/edit', [\App\Http\Controllers\Admin\RoleController::class, 'edit']);
-    Route::get('roles/{id}/permissions', [\App\Http\Controllers\Admin\RoleController::class, 'permissions']);
-    Route::post('roles/{id}/update', [\App\Http\Controllers\Admin\RoleController::class, 'update']);
+    /*============================ Roles & permissions (SuperAdmin only) ========================== */
+    // Replaces the old marketplace roles screen (RoleController), which could create and delete any role.
+    Route::get('roles', [\App\Http\Controllers\Admin\RolePermissionController::class, 'edit'])->name('roles.edit');
+    Route::post('roles', [\App\Http\Controllers\Admin\RolePermissionController::class, 'update'])->name('roles.update');
     /*============================Team Management Module goes here========================== */
     Route::get('teams', [\App\Http\Controllers\Admin\TeamController::class, 'listing'])->name('teams.listing');
     Route::get('teams/all', [\App\Http\Controllers\Admin\TeamController::class, 'teams']);
@@ -161,7 +161,10 @@ Route::group(['middleware' => ['auth', 'admin.only']], function () {
     Route::post('/client-update/{id}', [\App\Http\Controllers\Admin\ClientController::class, 'update'])->name('clients.update');
     Route::post('/send-sms', [\App\Http\Controllers\Admin\ClientController::class, 'sendSms'])->name('send-sms');
     Route::post('/load-previous-chats', [\App\Http\Controllers\Admin\ClientController::class,'loadPreviousChats'])->name('load.previous.chats');
-  Route::get('/with-ticket', [DailySaleTicketController::class, 'indexWithTicket'])->name('daily_report.with_ticket');
+  // "Confirm Ticket" page is no longer shown (2026-12-01): its old address opens the Daily Cash Book instead.
+  // The page is still in the code (DailySaleTicketController@indexWithTicket, view daily_report/index_with_ticket);
+  // to bring it back, point this route at indexWithTicket again and re-add the menu item.
+  Route::redirect('/with-ticket', '/daily_report')->name('daily_report.with_ticket');
   Route::get('/daily-report/export-ticket-excel', [DailySaleTicketController::class, 'exportTicketExcel'])
     ->name('daily_report.export_ticket_excel');
   Route::get('/daily-report/export-ticket-pdf', [DailySaleTicketController::class, 'exportTicketPdf'])
@@ -265,12 +268,33 @@ Route::get('/test-email', function () {
 
     return "Test email sent to sanat.saad@gmail.com";
 });
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'access'])->group(function () {
     /*============================ Ticket Rebranding (all logged-in users) ========================== */
     Route::get('/ticket-rebranding', [TicketRebrandingController::class, 'index'])->name('ticket_rebranding.index');
     Route::get('/ticket-rebranding/app/{path?}', [TicketRebrandingController::class, 'file'])
         ->where('path', '.*')
         ->name('ticket_rebranding.file');
+
+    /*============================ PNR Tracker & TTL alerts (all logged-in users) ========================== */
+    Route::prefix('pnr-tracker')->name('pnr.')->group(function () {
+        Route::get('/', [PnrTrackerController::class, 'index'])->name('index');
+        Route::get('/parse-ttl', [PnrTrackerController::class, 'parseTtl'])->name('parse_ttl');
+        Route::post('/', [PnrTrackerController::class, 'store'])->name('store');
+
+        // Alert settings: admins only
+        Route::middleware('access:module.pnr_settings')->group(function () {
+            Route::get('/settings', [PnrSettingsController::class, 'edit'])->name('settings');
+            Route::post('/settings', [PnrSettingsController::class, 'update'])->name('settings.update');
+            Route::post('/settings/whatsapp-groups', [PnrSettingsController::class, 'groups'])->name('settings.groups');
+            Route::post('/settings/test', [PnrSettingsController::class, 'test'])->name('settings.test');
+        });
+
+        Route::get('/{ticket}', [PnrTrackerController::class, 'show'])->where('ticket', '[0-9]+')->name('show');
+        Route::put('/{ticket}', [PnrTrackerController::class, 'update'])->where('ticket', '[0-9]+')->name('update');
+        Route::post('/{ticket}/status', [PnrTrackerController::class, 'status'])->where('ticket', '[0-9]+')->name('status');
+        Route::post('/{ticket}/ttl', [PnrTrackerController::class, 'ttl'])->where('ticket', '[0-9]+')->name('ttl');
+        Route::post('/{ticket}/payment', [PnrTrackerController::class, 'payment'])->where('ticket', '[0-9]+')->name('payment');
+    });
 
 Route::resource('daily_report',DailySaleTicketController::class);
     Route::post('/daily-report/update-status', [DailySaleTicketController::class, 'updateStatus'])->name('daily_report.update_status');

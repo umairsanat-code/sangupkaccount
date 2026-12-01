@@ -8,14 +8,13 @@ use Tests\TestCase;
 class ExampleTest extends TestCase
 {
     /**
-     * A basic test example.
+     * The app is for signed-in members only: a visitor opening the home page is sent to the login page.
      *
      * @return void
      */
     public function testBasicTest()
     {
-        $response = $this->get('/');
-
-        $response->assertStatus(200);
+        $this->get('/')->assertRedirect(route('login'));
+        $this->get('/login')->assertOk();
     }
 }

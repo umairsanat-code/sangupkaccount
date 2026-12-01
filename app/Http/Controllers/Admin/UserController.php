@@ -7,111 +7,215 @@ use App\Models\Profit;
 use App\Models\Sale;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Support\Access;
+use App\Traits\LogsActivity;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
+/**
+ * Members: every member with their role (SuperAdmin, Admin, Staff). Whoever has the Members permission can add
+ * members, change their role, edit, ban and delete them, with these limits:
+ *  - only a SuperAdmin can change, ban or delete a SuperAdmin, or make someone SuperAdmin;
+ *  - nobody changes their own role or bans / deletes themselves;
+ *  - the last active SuperAdmin always stays;
+ *  - a member who has bookings or other records can't be deleted (ban them instead, so their records keep a name).
+ */
 class UserController extends Controller
 {
+    use LogsActivity;
+
+    /** Tables that point to a member: delete is refused while any of these has rows for them. */
+    private const RECORDS = [
+        'daily_sale_tickets'  => 'user_id',
+        'inquiries'           => 'user_id',
+        'card_payments'       => 'user_id',
+        'visa_umrah_bookings' => 'created_by',
+        'agencies'            => 'created_by',
+    ];
+
     public function index()
     {
-        $authId = Auth::id();
+        $actor = auth()->user();
+        $rank = array_flip(array_keys(Access::ROLES));
 
-        if ($authId == 1) {
-            // Admin - get all active users
-            $users = User::whereIn('status', ['Active','Banned'])->get();
-        } else {
-            // Normal user - get only self
-            $users = User::where('id', $authId)->where('status', 'active')->get();
-        }
+        $users = User::with('roles')->whereIn('status', ['Active', 'Banned'])->get()
+            ->sortBy(function ($user) use ($rank) {
+                return sprintf('%d %s', $rank[Access::roleOf($user)] ?? 9, strtolower($user->firstName . ' ' . $user->lastName));
+            })->values();
 
-        // Process each user
+        // Sales / earning / tickets per member (old Tickets module, matched by author name)
         $users = $users->map(function ($user) {
             $authorName = $user->firstName . ' ' . $user->lastName;
-
-            // Tickets of this user
             $tickets = Ticket::where('author_name', $authorName)->get();
 
             $totalSales = 0;
             $totalProfit = 0;
-
             foreach ($tickets as $ticket) {
                 $salesSum = Sale::where('ticket_id', $ticket->id)->sum('sale_price');
                 $profitSum = Profit::whereHas('sale', function ($query) use ($ticket) {
                     $query->where('ticket_id', $ticket->id);
                 })->sum('profit_amount');
 
-                $ticket->total_sales = $salesSum;
-                $ticket->total_profit = $profitSum;
-
                 $totalSales += $salesSum;
                 $totalProfit += $profitSum;
             }
 
-            $user->tickets = $tickets;
             $user->total_tickets = $tickets->count();
             $user->total_sales = $totalSales;
             $user->total_profit = $totalProfit;
+            $user->role_name = Access::roleOf($user);
 
             return $user;
         });
 
-        return view('admin.users.buyers.buyer', compact('users'));
+        return view('admin.users.buyers.buyer', [
+            'users'      => $users,
+            'actor'      => $actor,
+            'roleLabels' => Access::ROLES,
+            'assignable' => Access::assignableRoles($actor),
+            'isSuper'    => Access::isSuperAdmin($actor),
+        ]);
     }
+
     public function store(Request $request)
     {
-        $request->validate([
+        $actor = $request->user();
+        $data = $request->validate([
             'first_name' => 'required|string|max:255',
             'last_name'  => 'required|string|max:255',
-            'email'      => 'required|email|unique:users,email',
+            'email'      => 'required|email|max:255|unique:users,email',
             'password'   => 'required|string|min:6|confirmed',
+            'role'       => ['required', Rule::in(Access::assignableRoles($actor))],
+        ], [
+            'role.in' => 'Only a Super Admin can make someone Super Admin.',
         ]);
 
-        // Create new member
-     $user= User::create([
-            'firstName' => $request->first_name,
-            'lastName'  => $request->last_name,
-            'email'      => $request->email,
-            'password'   => bcrypt($request->password),
+        $user = User::create([
+            'firstName' => $data['first_name'],
+            'lastName'  => $data['last_name'],
+            'email'     => $data['email'],
+            'password'  => bcrypt($data['password']),
         ]);
- $user->assignRole('seller');
-        return back()->with('success', 'Member added successfully!');
+        $user->syncRoles([$data['role']]);
+
+        $this->logActivity('member_add', 'Member ' . $this->nameOf($user) . ' added as ' . Access::ROLES[$data['role']]);
+
+        return response()->json(['message' => $this->nameOf($user) . ' added as ' . Access::ROLES[$data['role']] . '.']);
     }
 
+    /** Data for the edit pop-up (never the password hash). */
     public function edit($id)
     {
         $user = User::findOrFail($id);
-        return response()->json($user);
+        $this->ensureCanManage($user);
+
+        return response()->json([
+            'id'        => $user->id,
+            'firstName' => $user->firstName,
+            'lastName'  => $user->lastName,
+            'email'     => $user->email,
+            'role'      => Access::roleOf($user),
+        ]);
     }
 
     public function update(Request $request, $id)
     {
+        $actor = $request->user();
         $user = User::findOrFail($id);
-//        dd($request->all(),$user);
-        $user->firstName = $request->firstName;
-        $user->lastName = $request->lastName;
-        $user->email = $request->email;
+        $this->ensureCanManage($user);
 
-        if ($request->password) {
-            $user->password = Hash::make($request->password);
+        $data = $request->validate([
+            'firstName' => 'required|string|max:255',
+            'lastName'  => 'required|string|max:255',
+            'email'     => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'password'  => 'nullable|string|min:6|confirmed',
+            'role'      => ['nullable', Rule::in(Access::assignableRoles($actor))],
+        ], [
+            'role.in' => 'Only a Super Admin can make someone Super Admin.',
+        ]);
+
+        $newRole = $data['role'] ?? null;
+        $oldRole = Access::roleOf($user);
+        if ($newRole && $newRole !== $oldRole) {
+            if ($user->is($actor)) {
+                return $this->refuse('You can’t change your own role. Ask another admin.');
+            }
+            if ($oldRole === Access::SUPER_ADMIN && $this->isLastSuperAdmin($user)) {
+                return $this->refuse('This is the only Super Admin. Make someone else Super Admin first.');
+            }
         }
 
+        $user->firstName = $data['firstName'];
+        $user->lastName = $data['lastName'];
+        $user->email = $data['email'];
+        if (!empty($data['password'])) {
+            $user->password = Hash::make($data['password']);
+        }
         $user->save();
-        return response()->json(['message' => 'User updated']);
+
+        $changes = 'details updated';
+        if ($newRole && $newRole !== $oldRole) {
+            $user->syncRoles([$newRole]);
+            $changes = 'role changed from ' . (Access::ROLES[$oldRole] ?? 'none') . ' to ' . Access::ROLES[$newRole];
+        }
+        $this->logActivity('member_edit', 'Member ' . $this->nameOf($user) . ': ' . $changes);
+
+        return response()->json(['message' => $this->nameOf($user) . ': ' . $changes . '.']);
     }
 
+    /** Ban / activate. A banned member can't sign in and is signed out at once. */
     public function toggleStatus($id)
     {
         $user = User::findOrFail($id);
-        $user->status = $user->status === 'Active' ? 'Banned' : 'Active';
-        $user->save();
+        $this->ensureCanManage($user);
 
-        return response()->json(['message' => 'Status updated']);
+        $banning = $user->status === 'Active';
+        if ($banning && $user->is(auth()->user())) {
+            return $this->refuse('You can’t ban yourself.');
+        }
+        if ($banning && $user->hasRole(Access::SUPER_ADMIN) && $this->isLastSuperAdmin($user)) {
+            return $this->refuse('This is the only Super Admin, so it can’t be banned.');
+        }
+
+        $user->status = $banning ? 'Banned' : 'Active';
+        $user->save();
+        $this->logActivity('member_status', 'Member ' . $this->nameOf($user) . ' ' . ($banning ? 'banned' : 'activated'));
+
+        return response()->json(['message' => $this->nameOf($user) . ' is now ' . ($banning ? 'banned' : 'active') . '.']);
     }
 
-     
-         public function getPendingTickets(Request $request, $userId)
+    public function destroy($id)
+    {
+        $user = User::findOrFail($id);
+        $this->ensureCanManage($user);
+
+        if ($user->is(auth()->user())) {
+            return $this->refuse('You can’t delete yourself.');
+        }
+        if ($user->hasRole(Access::SUPER_ADMIN) && $this->isLastSuperAdmin($user)) {
+            return $this->refuse('This is the only Super Admin, so it can’t be deleted.');
+        }
+        $records = $this->recordsOf($user);
+        if ($records > 0) {
+            return $this->refuse($this->nameOf($user) . ' has ' . $records . ' ' . ($records === 1 ? 'booking or record' : 'bookings or records')
+                . ' in the app, so they can’t be deleted (their records would lose their name). Ban them instead.');
+        }
+
+        $name = $this->nameOf($user);
+        DB::transaction(function () use ($user) {
+            $user->syncRoles([]);
+            $user->syncPermissions([]);
+            $user->delete();
+        });
+        $this->logActivity('member_delete', 'Member ' . $name . ' deleted');
+
+        return response()->json(['message' => $name . ' was deleted.']);
+    }
+
+    public function getPendingTickets(Request $request, $userId)
     {
         $user = User::findOrFail($userId);
         $authorName = $user->firstName . ' ' . $user->lastName;
@@ -159,9 +263,40 @@ class UserController extends Controller
         ]);
     }
 
+    /** Only a SuperAdmin may change a SuperAdmin. */
+    private function ensureCanManage(User $user): void
+    {
+        abort_if(
+            $user->hasRole(Access::SUPER_ADMIN) && !Access::isSuperAdmin(auth()->user()),
+            403,
+            'Only a Super Admin can change, ban or delete a Super Admin.'
+        );
+    }
 
+    private function isLastSuperAdmin(User $user): bool
+    {
+        return !User::role(Access::SUPER_ADMIN)->where('status', 'Active')->where('id', '!=', $user->id)->exists();
+    }
 
+    private function recordsOf(User $user): int
+    {
+        $count = 0;
+        foreach (self::RECORDS as $table => $column) {
+            if (Schema::hasTable($table) && Schema::hasColumn($table, $column)) {
+                $count += DB::table($table)->where($column, $user->id)->count();
+            }
+        }
 
+        return $count;
+    }
 
+    private function nameOf(User $user): string
+    {
+        return trim($user->firstName . ' ' . $user->lastName);
+    }
 
+    private function refuse(string $message)
+    {
+        return response()->json(['message' => $message], 422);
+    }
 }

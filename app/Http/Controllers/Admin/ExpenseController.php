@@ -9,6 +9,13 @@ use Yajra\DataTables\DataTables;
 
 class ExpenseController extends Controller
 {
+    /** Role-based: editing needs "records.edit", deleting "records.delete" (Roles & permissions). */
+    public function __construct()
+    {
+        $this->middleware('can:records.edit')->only(['edit', 'update']);
+        $this->middleware('can:records.delete')->only('destroy');
+    }
+
     /**
      * Display a listing of the resource.
      *
@@ -30,12 +37,10 @@ class ExpenseController extends Controller
 
             return DataTables::of($expenses->select(['id', 'date', 'category', 'amount', 'description']))
                 ->addColumn('actions', function ($expense) {
-                $authUserId = auth()->id(); // Get logged-in user ID
-            
                 $btn = '';
-            
-                // Sirf user ID 1 ke liye Edit aur Delete buttons dikhayen
-                if ($authUserId == 1) {
+
+                // role-based: Edit needs "records.edit", Delete "records.delete"
+                if (auth()->user()->can('records.edit')) {
                     $btn .= '
                         <button class="btn btn-warning btn-sm"
                             data-toggle="modal"
@@ -46,15 +51,17 @@ class ExpenseController extends Controller
                             data-amount="' . $expense->amount . '"
                             data-description="' . $expense->description . '">
                             Edit
-                        </button>
+                        </button>';
+                }
+                if (auth()->user()->can('records.delete')) {
+                    $btn .= '
                         <form action="' . route('expenses.destroy', $expense) . '" method="POST" style="display:inline;">
                             ' . csrf_field() . '
                             ' . method_field('DELETE') . '
                             <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                        </form>
-                    ';
+                        </form>';
                 }
-            
+
                 return $btn;
             })
 
@@ -71,7 +78,8 @@ class ExpenseController extends Controller
 
     public function create()
     {
-        return view('expenses.create');
+        // Expenses are added in the pop-up on the list page (this view never existed and crashed with a 500).
+        return redirect()->route('expenses.index');
     }
 
     public function store(Request $request)

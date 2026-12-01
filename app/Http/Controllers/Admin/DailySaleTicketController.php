@@ -8,6 +8,8 @@ use App\Models\DailySaleTicketPayment;
 use App\Models\Expense;
 use App\Models\Vendor;
 use App\Traits\LogsActivity;
+use App\Services\Pnr\PnrRules;
+use App\Services\Pnr\TtlParser;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -346,7 +348,6 @@ class DailySaleTicketController extends Controller
 
                     return Carbon::parse($row->time_limit)
                         ->setTimezone('Europe/Madrid')
-                        ->addHours(2)
                         ->format('Y-m-d H:i');
                 })
 
@@ -508,16 +509,12 @@ class DailySaleTicketController extends Controller
     {
         if ($request->ajax()) {
 
-            $query = DailySaleTicket::query();
-
             /*
             |--------------------------------------------------------------------------
-            | Role Based Filter (Non-admin => sirf apni tickets)
+            | Staff only see the tickets they added; Admin and SuperAdmin see everyone's (Access::seesAllBookings)
             |--------------------------------------------------------------------------
             */
-            if (!auth()->user()->hasRole('admin')) {
-                $query->where('user_id', auth()->id());
-            }
+            $query = DailySaleTicket::visibleTo(auth()->user());
 
             /*
             |--------------------------------------------------------------------------
@@ -847,7 +844,6 @@ class DailySaleTicketController extends Controller
 
                     return Carbon::parse($row->time_limit)
                         ->setTimezone('Europe/Madrid')
-                        ->addHours(2)
                         ->format('Y-m-d H:i');
                 })
 
@@ -901,7 +897,8 @@ class DailySaleTicketController extends Controller
 
                 ->with([
 
-                    'summary' => [
+                    // company-wide totals (vendors, expenses, profit): only for roles that see them on this page
+                    'summary' => !(auth()->user()->can('finance.view') || auth()->user()->can('payments.clear')) ? null : [
 
                         'purchase' => number_format(
                             $purchaseTotal,
@@ -1042,7 +1039,6 @@ class DailySaleTicketController extends Controller
             ->addColumn('time_limit', function ($row) {
                 return Carbon\Carbon::parse($row->time_limit)
                     ->setTimezone('Europe/Madrid')
-                    ->addHours(2)
                     ->format('Y-m-d H:i');
             })
             ->addColumn('ticket_number', function ($row) {
@@ -1060,7 +1056,8 @@ class DailySaleTicketController extends Controller
 
     public function create()
     {
-        return view('admin.daily_report.create');
+        // airlines / booking systems for the PNR-tracking fields
+        return view('admin.daily_report.create', PnrRules::lists());
     }
 
    public function store(Request $request)
@@ -1080,35 +1077,36 @@ class DailySaleTicketController extends Controller
 //        'remarks' => 'required',
 //        'type' => 'nullable'
 //    ]);
-       $data = $request->validate([
-           'date' => 'required|date',
-           'pnr' => 'required|unique:daily_sale_tickets',
-           'system' => 'required',
-           'issued_price' => 'nullable|numeric',
-           'pax_name' => 'required',
-           'sale_price' => 'required|numeric',
-           'payment' => 'required|numeric',
-           'payment_stage' => 'required|in:first,second,remaining',
-           'type' => 'required|in:cash,card,bank',
-           'card_name' => 'nullable|string',
-           'time_limit' => 'required|date',
-           'ticket_number' => 'nullable',
-           'remarks' => 'required',
-       ]);
-    $data['issued_price'] = $request->issued_price ?? 0;
-    $pending = (float) $data['sale_price'] - (float) $data['payment'];
-    $data['pendings'] = $pending;
-    $data['user_id'] = Auth::id();
-    $data['status'] = 'booked';
-       $data['payment_method']=$request->payment_stage;
-    // ✅ Correct way: Parse datetime-local as Spain timezone, then convert to UTC
-    $spainTime = \Carbon\Carbon::createFromFormat(
-        'Y-m-d\TH:i',
-        $request->time_limit,
-        'Europe/Madrid'
-    );
+    // Same PNR rules and tracking fields as the PNR Tracker (one booking = one row, shown on both pages)
+    $request->merge(['pnr' => PnrRules::normalizePnr($request->pnr)]);
+    $data = $request->validate([
+        'date' => 'required|date',
+        'pnr' => PnrRules::pnr(),
+        'system' => 'required|string|max:100',
+        'issued_price' => 'nullable|numeric',
+        'pax_name' => 'required',
+        'sale_price' => 'required|numeric',
+        'payment' => 'required|numeric',
+        'payment_stage' => 'required|in:first,second,remaining',
+        'type' => 'required|in:cash,card,bank',
+        'card_name' => 'nullable|string|max:100',
+        'time_limit' => PnrRules::ttl(),
+        'ticket_number' => 'nullable|string|max:255',
+        'remarks' => 'required',
+        'booking_status' => 'nullable|in:booked,issue',
+    ] + PnrRules::trackingFields(), PnrRules::messages());
 
-    $data['time_limit'] = $spainTime->clone()->timezone('UTC'); // Store in DB as UTC
+    $data['issued_price'] = $request->issued_price ?? 0;
+    $data['pendings'] = (float) $data['sale_price'] - (float) $data['payment'];
+    $data['user_id'] = Auth::id();
+    // Reserved = time-limit alerts in the PNR Tracker; Ticketed (or a ticket number given) = already issued
+    $ticketed = $request->booking_status === 'issue' || !empty($data['ticket_number']);
+    $data['status'] = $ticketed ? 'issue' : 'booked';
+    $data['ticketed_at'] = $ticketed ? now() : null;
+    $data['payment_method'] = $request->payment_stage;
+    // Madrid time as typed; the model stores it in UTC
+    $data['time_limit'] = TtlParser::parse($request->time_limit);
+    unset($data['booking_status'], $data['payment_stage'], $data['card_name']);
 
     $ticket=DailySaleTicket::create($data);
     // ✅ 2. Insert Payment Record
@@ -1117,7 +1115,7 @@ class DailySaleTicketController extends Controller
         'amount' => $request->payment,
         'payment_date' => $request->date,
         'payment_method' => ucfirst($request->type), // Cash / Card / Bank
-        'card_name' => $request->type === 'card' ? $request->card_name : null,
+        'card_name' => in_array($request->type, ['card', 'bank'], true) ? $request->card_name : null,
         'remarks' => $request->remarks,
         'payment_stage' => $request->payment_stage,
         'created_at' => now(),
@@ -1132,7 +1130,7 @@ class DailySaleTicketController extends Controller
 
 public function edit($id)
 {
-    $ticket = DailySaleTicket::findOrFail($id);
+    $ticket = $this->visibleTicket($id);
     // Spain timezone me convert
     if ($ticket->time_limit) {
         $ticket->time_limit = $ticket->time_limit->copy()->timezone('Europe/Madrid');
@@ -1142,7 +1140,8 @@ public function edit($id)
         ->where('daily_sale_ticket_id', $id)
         ->orderBy('id', 'desc') // latest payment
         ->first();
-    return view('admin.daily_report.edit', compact('ticket','payment'));
+    // airlines / booking systems for the PNR-tracking fields
+    return view('admin.daily_report.edit', compact('ticket','payment') + PnrRules::lists());
 }
 
 
@@ -1193,36 +1192,46 @@ public function updateold(Request $request, $id)
 }
     public function update(Request $request, $id)
     {
+        $existing = $this->visibleTicket($id);
+        // Same PNR rules and tracking fields as the PNR Tracker
+        $request->merge(['pnr' => PnrRules::normalizePnr($request->pnr)]);
         $data = $request->validate([
             'date' => 'required|date',
-            'pnr' => 'required|unique:daily_sale_tickets,pnr,' . $id,
-            'system' => 'required',
+            'pnr' => PnrRules::pnr($existing, $request->pnr),
+            'system' => 'required|string|max:100',
             'issued_price' => 'nullable|numeric',
             'pax_name' => 'required',
             'sale_price' => 'required|numeric',
             'payment' => 'required|numeric',
             'payment_stage' => 'required|in:first,second,remaining',
             'type' => 'required|in:cash,card,bank',
-            'card_name' => 'nullable|string',
-            'time_limit' => 'required|date',
-            'ticket_number' => 'nullable',
+            'card_name' => 'nullable|string|max:100',
+            'time_limit' => PnrRules::ttl(),
+            'ticket_number' => 'nullable|string|max:255',
             'remarks' => 'required',
-        ]);
+            'booking_status' => 'nullable|in:' . implode(',', array_keys(DailySaleTicket::STATUSES)),
+        ] + PnrRules::trackingFields(), PnrRules::messages());
 
         DB::beginTransaction();
 
         try {
 
-            $ticket = DailySaleTicket::findOrFail($id);
+            $ticket = $existing;
 
             $pending = (float)$request->sale_price - (float)$request->payment;
 
-            $spainTime = \Carbon\Carbon::createFromFormat(
-                'Y-m-d\TH:i',
-                $request->time_limit,
-                'Europe/Madrid'
-            );
-//dd($request->ticket_number);
+            // Status: as chosen; a ticket number on a Reserved booking means it is issued (PNR Tracker stops its alerts)
+            $status = $request->booking_status ?: $ticket->status;
+            if ($request->filled('ticket_number') && $status === 'booked') {
+                $status = 'issue';
+            }
+            $ticketedAt = $ticket->ticketed_at;
+            if (in_array($status, DailySaleTicket::TICKETED_STATUSES, true) && (!$ticketedAt || ($status === 'reissue' && $ticket->status !== 'reissue'))) {
+                $ticketedAt = now();
+            } elseif ($status === 'booked') {
+                $ticketedAt = null;
+            }
+
             // ✅ Update ticket
             $ticket->update([
                 'date' => $request->date,
@@ -1233,13 +1242,16 @@ public function updateold(Request $request, $id)
                 'sale_price' => $request->sale_price,
                 'payment' => $request->payment,
                 'pendings' => $pending,
-                'time_limit' => $spainTime->timezone('UTC'),
+                // Madrid time as typed; the model stores it in UTC
+                'time_limit' => TtlParser::parse($request->time_limit),
                 'ticket_number' => $request->ticket_number,
                 'remarks' => $request->remarks,
                 'type' => $request->type,
-                'card_name' => $request->type === 'card' ? $request->card_name : null,
+                'card_name' => in_array($request->type, ['card', 'bank'], true) ? $request->card_name : null,
                 'payment_method' => $request->payment_stage,
-            ]);
+                'status' => $status,
+                'ticketed_at' => $ticketedAt,
+            ] + array_intersect_key($data, PnrRules::trackingFields()));
 
             // ✅ Payment table sync
             $payment = DB::table('daily_sale_ticket_payments')
@@ -1253,7 +1265,7 @@ public function updateold(Request $request, $id)
                     ->update([
                         'amount' => $request->payment,
                         'payment_method' => ucfirst($request->type),
-                        'card_name' => $request->type === 'card' ? $request->card_name : null,
+                        'card_name' => in_array($request->type, ['card', 'bank'], true) ? $request->card_name : null,
                         'remarks' => $request->remarks,
                         'updated_at' => now(),
                     ]);
@@ -1263,7 +1275,7 @@ public function updateold(Request $request, $id)
                     'amount' => $request->payment,
                     'payment_date' => $request->date,
                     'payment_method' => ucfirst($request->type),
-                    'card_name' => $request->type === 'card' ? $request->card_name : null,
+                    'card_name' => in_array($request->type, ['card', 'bank'], true) ? $request->card_name : null,
                     'remarks' => $request->remarks,
                     'payment_stage' => $request->payment_stage,
                     'created_at' => now(),
@@ -1286,12 +1298,12 @@ public function updateold(Request $request, $id)
 
  public function show($id)
     {
-        $ticket  = DailySaleTicket::findOrFail($id);
+        $ticket  = $this->visibleTicket($id);
         return view('admin.daily_report.invoice', compact('ticket'));
     }
     public function destroy($id)
     {
-        DailySaleTicket::findOrFail($id)->delete();
+        $this->visibleTicket($id)->delete();
         toastr()->success('Ticket deleted successfully.');
         return redirect()->route('daily_report.index')->with('success', 'Ticket deleted successfully.');
     }
@@ -1299,11 +1311,18 @@ public function addTicket(Request $request)
 {
     $request->validate([
         'id' => 'required|integer',
-        'ticket_number' => 'required|numeric|min:1',
+        'ticket_number' => 'required|string|max:255', // e.g. "157-2412345678", one or more
     ]);
 
-    $ticket = DailySaleTicket::findOrFail($request->id);
-    $ticket->ticket_number = (int) $request->ticket_number;
+    $ticket = $this->visibleTicket($request->id);
+    $ticket->ticket_number = trim($request->ticket_number);
+    // A ticket number means the booking is issued: stop the PNR Tracker's time-limit alerts.
+    if ($ticket->status === 'booked') {
+        $ticket->status = 'issue';
+    }
+    if (!$ticket->ticketed_at) {
+        $ticket->ticketed_at = now();
+    }
     $ticket->save();
 
     return response()->json([
@@ -1318,7 +1337,8 @@ public function addTicket(Request $request)
         $startDate = $request->start_date ? Carbon::parse($request->start_date, 'Europe/Madrid')->startOfDay() : Carbon::now('Europe/Madrid')->startOfDay();
         $endDate = $request->end_date ? Carbon::parse($request->end_date, 'Europe/Madrid')->endOfDay() : Carbon::now('Europe/Madrid')->endOfDay();
 
-        $tickets = DailySaleTicket::whereBetween('date', [$startDate, $endDate])
+        // Staff only export the tickets they added; Admin and SuperAdmin everyone's (Access::seesAllBookings)
+        $tickets = DailySaleTicket::visibleTo(auth()->user())->whereBetween('date', [$startDate, $endDate])
             ->orderBy('date', 'asc')
             ->get();
 
@@ -1487,7 +1507,8 @@ public function addTicket(Request $request)
         $startDate = $request->start_date ? Carbon::parse($request->start_date, 'Europe/Madrid')->startOfDay() : Carbon::now('Europe/Madrid')->startOfDay();
         $endDate = $request->end_date ? Carbon::parse($request->end_date, 'Europe/Madrid')->endOfDay() : Carbon::now('Europe/Madrid')->endOfDay();
 
-        $tickets = DailySaleTicket::whereBetween('date', [$startDate, $endDate])
+        // Staff only export the tickets they added; Admin and SuperAdmin everyone's (Access::seesAllBookings)
+        $tickets = DailySaleTicket::visibleTo(auth()->user())->whereBetween('date', [$startDate, $endDate])
             ->orderBy('date', 'asc')
             ->get();
 
@@ -1584,7 +1605,7 @@ public function addTicket(Request $request)
 
     public function storePayment(Request $request)
     {
-        $ticket = DailySaleTicket::findOrFail($request->ticket_id);
+        $ticket = $this->visibleTicket($request->ticket_id);
 
         DailySaleTicketPayment::create([
             'daily_sale_ticket_id' => $request->ticket_id,
@@ -1603,6 +1624,7 @@ public function addTicket(Request $request)
     }
     public function history($id)
     {
+        $this->visibleTicket($id);
         $payments = DailySaleTicketPayment::where('daily_sale_ticket_id',$id)->get();
 
         $html = '<table class="table table-bordered">
@@ -1637,12 +1659,17 @@ public function addTicket(Request $request)
 
         $request->validate([
             'id' => 'required|exists:daily_sale_tickets,id',
-            'status' => 'required|in:issue,cancel,booked,reissue'
+            'status' => 'required|in:issue,cancel,booked,reissue,expired,void,refunded'
         ]);
 
-        $ticket = DailySaleTicket::findOrFail($request->id);
+        $ticket = $this->visibleTicket($request->id);
         $oldStatus = $ticket->status;
         $ticket->status = $request->status;
+        if (in_array($request->status, DailySaleTicket::TICKETED_STATUSES, true) && (!$ticket->ticketed_at || $request->status === 'reissue')) {
+            $ticket->ticketed_at = now();
+        } elseif ($request->status === 'booked') {
+            $ticket->ticketed_at = null;
+        }
         $ticket->save();
 
         // 📝 Activity Log
@@ -1654,7 +1681,7 @@ public function addTicket(Request $request)
     {
         try {
             // Load the ticket with payments relationship
-            $ticket = DailySaleTicket::with('payments')->find($id);
+            $ticket = DailySaleTicket::visibleTo(auth()->user())->with('payments')->find($id);
 
             if (!$ticket) {
                 return response()->json([
@@ -1708,5 +1735,16 @@ public function addTicket(Request $request)
                 'message' => 'Error fetching ticket details: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * A ticket the logged-in user may open: admins any, staff only the ones they added
+     * (same rule as the Cash Book list and the PNR Tracker). A colleague's ticket is "not found" (404).
+     */
+    private function visibleTicket($id): DailySaleTicket
+    {
+        abort_unless(is_scalar($id), 404); // one id, not a list of ids
+
+        return DailySaleTicket::visibleTo(auth()->user())->findOrFail($id);
     }
 }

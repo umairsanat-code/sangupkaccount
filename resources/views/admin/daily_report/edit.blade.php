@@ -1,4 +1,9 @@
 @extends('layouts.master')
+@section('title', 'Edit Ticket')
+
+@section('style')
+    @include('admin.daily_report._pnr_form_style')
+@endsection
 
 @section('content')
 
@@ -30,9 +35,10 @@
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label>Time Limit</label>
-                                        <input type="datetime-local" class="form-control" name="time_limit"
-                                               value="{{ optional($ticket->time_limit)->copy()->addHours(2)->format('Y-m-d\TH:i') }}">
+                                        <label>Ticketing time limit <small class="text-muted">(cancellation time, Madrid)</small></label>
+                                        {{-- Madrid time as stored (the old "+2 hours" here moved the time limit 2h later on every save) --}}
+                                        <input type="datetime-local" class="form-control" name="time_limit" required
+                                               value="{{ old('time_limit', optional($ticket->time_limit)->copy()->timezone('Europe/Madrid')->format('Y-m-d\TH:i')) }}">
                                     </div>
                                 </div>
 
@@ -46,7 +52,7 @@
 
                                     <div class="col-md-6">
                                         <label>PNR</label>
-                                        <input type="text" name="pnr" class="form-control"
+                                        <input type="text" name="pnr" class="form-control" style="text-transform:uppercase;"
                                                value="{{ old('pnr', $ticket->pnr) }}" required>
                                     </div>
                                 </div>
@@ -68,8 +74,7 @@
                                 <div class="row mt-2">
                                     <div class="col-md-6">
                                         <label>System</label>
-                                        <input type="text" name="system" class="form-control"
-                                               value="{{ old('system', $ticket->system) }}" required>
+                                        @include('admin.daily_report._system_select', ['current' => old('system', $ticket->system)])
                                     </div>
 
                                     <div class="col-md-6">
@@ -101,42 +106,11 @@
                                     </div>
                                 </div>
 
-                                <!-- Card Name -->
+                                <!-- Card / bank name (card and bank payments) -->
                                 <div class="row mt-2" id="card_name_div" style="display:none;">
                                     <div class="col-md-6">
-                                        <label>Card Name</label>
-                                        <select name="card_name" class="form-control">
-                                            <option value="">Select Card</option>
-
-                                            <optgroup label="SANGU">
-                                                <option value="SANTANDER SANGU"
-                                                    {{ old('card_name', $payment->card_name ?? '') == 'SANTANDER SANGU' ? 'selected' : '' }}>
-                                                    SANTANDER SANGU
-                                                </option>
-
-                                                <option value="BBVA SANGU"
-                                                    {{ old('card_name', $payment->card_name ?? '') == 'BBVA SANGU' ? 'selected' : '' }}>
-                                                    BBVA SANGU
-                                                </option>
-
-                                                <option value="LACIAXA SANGU"
-                                                    {{ old('card_name', $payment->card_name ?? '') == 'LACIAXA SANGU' ? 'selected' : '' }}>
-                                                    LACIAXA SANGU
-                                                </option>
-                                            </optgroup>
-
-                                            <optgroup label="IMRO">
-                                                <option value="BBVA IMRO"
-                                                    {{ old('card_name', $payment->card_name ?? '') == 'BBVA IMRO' ? 'selected' : '' }}>
-                                                    BBVA IMRO
-                                                </option>
-
-                                                <option value="LACIAXA IMRO"
-                                                    {{ old('card_name', $payment->card_name ?? '') == 'LACIAXA IMRO' ? 'selected' : '' }}>
-                                                    LACIAXA IMRO
-                                                </option>
-                                            </optgroup>
-                                        </select>
+                                        <label>Card / bank name</label>
+                                        @include('admin.daily_report._bank_select', ['current' => old('card_name', $payment->card_name ?? '')])
                                     </div>
                                 </div>
                                 <div class="row mt-2">
@@ -152,6 +126,8 @@
                                                value="{{ old('payment', $ticket->payment) }}" required>
                                     </div>
                                 </div>
+
+                                @include('admin.daily_report._pnr_tracking_fields', ['ticket' => $ticket])
 
                                 <button class="btn btn-primary mt-3">Update Ticket</button>
                             </form>
@@ -171,12 +147,11 @@
             let type = document.getElementById('type');
             let cardDiv = document.getElementById('card_name_div');
 
+            // card / bank name: for card and bank payments
             function toggleCard() {
-                if (type.value === 'card') {
-                    cardDiv.style.display = 'flex';
-                } else {
-                    cardDiv.style.display = 'none';
-                }
+                let show = type.value === 'card' || type.value === 'bank';
+                cardDiv.style.display = show ? 'flex' : 'none';
+                if (!show) { cardDiv.querySelector('select').value = ''; }
             }
 
             toggleCard();

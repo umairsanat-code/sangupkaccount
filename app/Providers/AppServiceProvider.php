@@ -7,6 +7,7 @@ use App\Models\PersonalAccessToken;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Gate;
+use App\Support\Access;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 
@@ -36,10 +37,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot()
     {
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
-        /* assigning all permissions to super admin */
-        Gate::after(function ($user, $ability) {
-            return $user->hasRole('admin');
-         });
+        // Role-based access (App\Support\Access): the SuperAdmin may do everything; Admin and Staff get
+        // the permissions ticked for their role on the Roles & permissions page (Spatie).
+        Gate::before(function ($user, $ability) {
+            return method_exists($user, 'hasRole') && $user->hasRole(Access::SUPER_ADMIN) ? true : null;
+        });
          if(App::environment('production') || App::environment('staging') || App::environment('acceptance')){
              $this->app['request']->server->set('HTTPS', true);
              URL::forceScheme('https');
@@ -48,5 +50,11 @@ class AppServiceProvider extends ServiceProvider
          // Explicitly listening for Login/Logout events to bypass EventServiceProvider cache
          \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, [\App\Listeners\LogUserLogin::class, 'handle']);
          \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, [\App\Listeners\LogUserLogout::class, 'handle']);
+
+         // PNR Tracker: red badge with the PNRs that need ticketing now (header + sidebar, every page)
+         \Illuminate\Support\Facades\View::composer(
+             ['partialPages.header.header', 'partialPages.sidebar.sidebar'],
+             \App\Http\View\Composers\PnrAttentionComposer::class
+         );
     }
 }

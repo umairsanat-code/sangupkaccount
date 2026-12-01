@@ -1,16 +1,18 @@
 @extends('layouts.master')
+@section('title', 'Daily Cash Book')
 
 @section('content')
 
     <div class="content-wrapper">
-        <div class="container-fluid">
+        <div class="container-fluid pt-3">
 
             {{-- ================= SUMMARY GRID ================= --}}
+            {{-- (company-wide totals: only roles with "finance.view"; skipped entirely for the others) --}}
+            @can('finance.view')
             <div class="card mb-4 shadow-sm">
                 <div class="card-body">
 
                     <div class="row text-center fw-bold text-white" id="summaryGrid">
-                        @if(Auth::user()->email === 'qa@techswivel.com')
 
                         <div class="col-md-3 mb-3">
                             <div class="p-3 rounded text-white shadow" style="background: linear-gradient(45deg, #e52d27, #b31217);">
@@ -85,15 +87,15 @@
                                     <h4 class="mb-0" id="cashTotalAmount">0</h4>
                                 </div>
                             </div>
-                        @endif
 
                     </div>
 
                 </div>
             </div>
+            @endcan
 
-            {{-- ================= REMAINING PAYMENT CLEAR (Super Admin Only) ================= --}}
-            @if(auth()->id()=='1')
+            {{-- ================= REMAINING PAYMENT CLEAR (roles with "payments.clear") ================= --}}
+            @can('payments.clear')
             <div class="card mb-4 shadow-sm">
                 <div class="card-body">
                     <a href="javascript:void(0)" onclick="openClearPaymentModal()" class="text-decoration-none">
@@ -113,7 +115,7 @@
                     </a>
                 </div>
             </div>
-            @endif
+            @endcan
 
             {{-- ================= MAIN CARD ================= --}}
             <div class="card shadow-sm">
@@ -127,25 +129,25 @@
                 <div class="card-body">
 
                     {{-- DATE FILTER --}}
-                    <div class="row mb-4">
-                        <div class="col-md-4">
+                    <div class="row mb-3 align-items-end">
+                        <div class="col-md-3 col-sm-6 mb-2">
                             <label>Start Date</label>
                             <input type="date" id="start_date" class="form-control">
                         </div>
 
-                        <div class="col-md-4">
+                        <div class="col-md-3 col-sm-6 mb-2">
                             <label>End Date</label>
                             <input type="date" id="end_date" class="form-control">
                         </div>
 
-                        <div class="col-md-4 d-flex align-items-end">
-                            <button id="filterBtn" class="btn btn-success w-40 me-2">
-                                Filter
+                        <div class="col-md-6 mb-2 btn-row">
+                            <button id="filterBtn" class="btn btn-success">
+                                <i class="fas fa-filter"></i> Filter
                             </button>
-                            <a href="javascript:void(0)" id="exportExcelBtn" class="btn btn-info w-30 me-2 text-white">
+                            <a href="javascript:void(0)" id="exportExcelBtn" class="btn btn-info text-white">
                                 <i class="fas fa-file-excel"></i> Export Excel
                             </a>
-                            <a href="javascript:void(0)" id="exportPdfBtn" class="btn btn-danger w-30">
+                            <a href="javascript:void(0)" id="exportPdfBtn" class="btn btn-danger">
                                 <i class="fas fa-file-pdf"></i> Export PDF
                             </a>
                         </div>
@@ -410,8 +412,8 @@
         </div>
     </div>
 
-    {{-- ================= PAYMENT CLEAR MODAL (Super Admin Only) ================= --}}
-    @if(auth()->id()=='1')
+    {{-- ================= PAYMENT CLEAR MODAL (roles with "payments.clear") ================= --}}
+    @can('payments.clear')
     <div class="modal fade" id="clearPaymentModal">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
@@ -447,14 +449,12 @@
             </div>
         </div>
     </div>
-    @endif
+    @endcan
 
     @endsection
 
 @section('script')
 
-    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
 
     <script>
         $(document).ready(function() {

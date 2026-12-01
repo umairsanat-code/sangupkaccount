@@ -1,4 +1,5 @@
 @extends('layouts.master')
+@section('title', 'Tickets')
 
 
 @section('content')
@@ -75,23 +76,16 @@
             </thead>
         </table>
     </div>
-    </div>
-    </div>
+    </div>{{-- /.content-wrapper (an extra closing tag here used to close the page layout early) --}}
 
 @endsection
 @section('script')
             <!-- Add DataTables initialization script -->
 
             <!-- Include DataTables JS & jQuery -->
-            <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-            <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
-            <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
             
-            <script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js"></script>
 
-            <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
-            <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.html5.min.js"></script>
-            <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.print.min.js"></script>
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
             <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
             <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/vfs_fonts.min.js"></script>
 
@@ -125,7 +119,7 @@
                             { data: 'status', name: 'status' },
                             // { data: 'actions', name: 'actions', orderable: false, searchable: false },
                         ],
-                        dom: 'Bfrtip',
+                        dom: DT_DOM,
                         buttons: [
                             {
                                 extend: 'csvHtml5',

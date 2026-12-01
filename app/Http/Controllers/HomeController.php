@@ -296,9 +296,9 @@ public function index(Request $request)
 
     $netProfitLoss = $todayProfit - $totalExpenses;
 
-    // --- Agent-wise Vendor Remaining (super admin only) ---
+    // --- Agent-wise Vendor Remaining (roles with "finance.view") ---
     $agentsVendorData = [];
-    if (auth()->id() == '1') {
+    if (auth()->user()->can('finance.view')) {
         $agentsVendorData = Agent::all()->map(function ($agent) use ($startDate, $endDate) {
             $ticketsQuery = Ticket::where('agent_id', $agent->id)
                 ->where('refund_status', 'Not Refunded')
@@ -451,7 +451,7 @@ public function getMonthlyProfitAndLoss($currentYear, $perPage = 10)
             ? Carbon::parse($request->end_date, 'Europe/Madrid')->endOfDay()
             : Carbon::now('Europe/Madrid')->endOfDay();
 
-        if (!auth()->user()->hasRole('admin')) {
+        if (!\App\Support\Access::seesAllBookings(auth()->user())) {
             $tickets = DailySaleTicket::where('user_id', auth()->id())
                 ->whereHas('payments', function ($q) use ($startDate, $endDate) {
                     $q->whereBetween('payment_date', [$startDate->toDateString(), $endDate->toDateString()]);
