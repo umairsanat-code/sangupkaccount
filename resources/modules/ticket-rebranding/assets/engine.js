@@ -14,8 +14,10 @@
  *                  passenger / flight data is dropped and reported.
  *  4. rebrand()  – pdf-lib ADDS new layers on top of the original pages
  *                  (cover old branding, draw new header, blocks, footer).
- *                  The original page content stream is never edited, so
- *                  flight and passenger data stay byte-for-byte identical.
+ *                  The only change inside the original pages: the old
+ *                  agency's own text under the covers is taken out (so a
+ *                  search or copy cannot find it). Every other glyph stays
+ *                  byte-for-byte the same and in the same place.
  */
 (function (root) {
   'use strict';
@@ -46,6 +48,7 @@
   const padRect = (r, px, py = px) => ({ x: r.x - px, right: r.right + px, top: r.top - py, bottom: r.bottom + py });
   const W = r => r.right - r.x;
   const Hh = r => r.bottom - r.top;
+  const sharedArea = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   /* ------------------------------------------------------------ colours */
@@ -294,6 +297,28 @@
     const u = union(left);
     const r = { x: u.x - 5, top: u.top - 5, bottom: u.bottom + 5, right: Math.max(u.right + 5, colX - 10) };
     plan.boxes.push({ page: 0, rect: r, type: 'header' });
+    planGdsSignOff(m, plan);
+  }
+
+  // The old agency's sign-off under the itinerary (e.g. "TRAVEL EMISSION", or its phone / e-mail on the
+  // last lines): replaced by the new agency's name or number. Only lines after the last itinerary line.
+  const ITINERARY_LINE = /\b(VUELO|FLIGHT|VOL|SALIDA|LLEGADA|DEPART\w*|ARRIV\w*|TERMINAL|EQUIPO|EQUIPMENT|RESERVA|RESERVATION|LOCALIZADOR|EQUIPAJE|BAGGAGE|COMIDA|MEAL|DURACION|DURATION|OPERADO|OPERATED|PARADAS?|STOPS?|ASIENTO|SEAT|BILLETE|TICKET|TARIFA|FARE|TASAS|TAX(ES)?|TOTAL|PASAJERO|PASSENGER|ITINERARIO|ITINERARY|CLASE|CLASS)\b|\d{1,2}:\d{2}/i;
+  function planGdsSignOff(m, plan) {
+    const pg = m.pages[m.pages.length - 1];
+    const mine = l => l.items.every(it => plan.branding.has(it.id));
+    let lastData = -1;
+    pg.lines.forEach((l, i) => { if (!mine(l) && ITINERARY_LINE.test(l.text)) lastData = i; });
+    if (lastData < 0) return;
+    for (const l of pg.lines.slice(lastData + 1)) {
+      if (mine(l)) continue;
+      for (const s of l.segs) {
+        const contact = CONTACT_RE.test(s.text);
+        if (!contact && !BRAND_WORDS.test(s.text)) continue;
+        if (PNR_LIKE.test(s.text.replace(CONTACT_RE, ' '))) continue; // carries booking data
+        eraseSeg(plan, s);
+        plan.boxes.push({ page: pg.index, rect: padRect(s, 1.5, 1), type: 'text', role: contact ? 'number' : 'name', size: s.size });
+      }
+    }
   }
 
   /* ---- Profile: unknown layout */
@@ -334,6 +359,41 @@
     { id: 'generic', name: 'Unknown layout – smart detection', test: () => true, plan: planGeneric },
   ];
 
+  /* ---- Browser print header / footer
+   * A ticket printed from a browser or webmail (Gmail, Outlook, …) gets a small header and footer in the
+   * page margins: date & time, the page title (e-mail subject + mailbox), the web address and "1/2".
+   * They are covered on every page (the page numbers are redrawn), and the format profiles below work on a
+   * copy of the pages without them, so they can't hide the old agency block or fill the footer space. */
+  const DATE_TIME = /\b\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4},?\s+\d{1,2}:\d{2}(:\d{2})?(\s?[ap]\.?\s?m\.?)?/i;
+  const WEB_ADDRESS = /(https?:\/\/|file:\/\/|about:blank|\bwww\.)/i;
+  const PAGE_COUNT = /^(page\s+|p[aá]gina\s+)?\d{1,3}\s*(\/|of|de|von)\s*\d{1,3}$/i;
+  function printChrome(m, plan) {
+    const ids = new Set();
+    for (const pg of m.pages) {
+      for (const l of pg.lines) {
+        const header = l.bottom <= 30, footer = l.top >= pg.H - 30;
+        if (!(header || footer) || l.size > 9.5) continue;
+        const texts = l.segs.map(s => s.text.trim());
+        if (!texts.some(t => DATE_TIME.test(t) || WEB_ADDRESS.test(t) || PAGE_COUNT.test(t))) continue;
+        l.items.forEach(it => ids.add(it.id));
+        brandEls(plan, l.items);
+        l.segs.forEach(s => plan.erase.push({ page: pg.index, rect: padRect(s, 1.5, 1) }));
+        plan.removed.push({ page: pg.index, text: header ? '[browser print header: date, page title]' : '[browser print footer: web address, page number]' });
+        if (texts.some(t => PAGE_COUNT.test(t))) plan.pageNumbers = true; // redrawn as "Page x of y"
+      }
+    }
+    return ids;
+  }
+  function withoutChrome(m, ids) {
+    if (!ids.size) return m;
+    return Object.assign({}, m, {
+      pages: m.pages.map(pg => {
+        const items = pg.items.filter(it => !ids.has(it.id));
+        return items.length === pg.items.length ? pg : Object.assign({}, pg, { items, lines: buildLines(items) });
+      }),
+    });
+  }
+
   function keywordPass(m, plan, keywords) {
     const kws = (keywords || '').split(/[,\n]/).map(s => s.trim()).filter(s => s.length >= 3);
     if (!kws.length) return;
@@ -354,8 +414,9 @@
   function plan(model, settings = {}) {
     const profile = PROFILES.find(p => p.test(model));
     const pl = newPlan(model, profile);
-    profile.plan(model, pl);
-    keywordPass(model, pl, settings.oldKeywords);
+    const view = withoutChrome(model, printChrome(model, pl)); // the format is still detected on the full text
+    profile.plan(view, pl);
+    keywordPass(view, pl, settings.oldKeywords);
     // Safety: never paint over protected data
     const check = (page, rect) => model.pages[page].items.concat(model.pages[page].images)
       .filter(e => !pl.branding.has(e.id) && overlaps(e, rect, 1));
@@ -450,6 +511,362 @@
     return out;
   }
 
+  /* ------------------------------------------------------------ hidden old text
+   * The covers hide the old agency's text, but the text itself would still be in the page: a search
+   * finds it, copying the ticket's text copies it, screen readers read it out. So every glyph whose
+   * middle sits under a cover is taken out of the page's text commands. Its width stays behind as an
+   * offset, so every other glyph is drawn exactly where it was. Text that cannot be measured safely
+   * (unusual fonts, a drawing shared by several pages, unreadable streams) is left as it was and counted.
+   * An image drawn only under covers (the old logo) is replaced by a blank pixel.
+   */
+  const CS_WS = new Set([0, 9, 10, 12, 13, 32]);
+  const CS_DELIM = new Set([40, 41, 60, 62, 91, 93, 123, 125, 47, 37]);
+  const CS_NUM = /^[+-]?(\d+\.?\d*|\.\d+)$/;
+
+  // content stream bytes -> [{ op, args, start, end }] (start/end: byte range of operands + operator)
+  function parseContent(b) {
+    const n = b.length, ops = [];
+    let i = 0;
+    const skipWs = () => {
+      while (i < n) {
+        if (CS_WS.has(b[i])) i++;
+        else if (b[i] === 37) { while (i < n && b[i] !== 10 && b[i] !== 13) i++; }
+        else break;
+      }
+    };
+    const regular = () => {
+      const s = i;
+      while (i < n && !CS_WS.has(b[i]) && !CS_DELIM.has(b[i])) i++;
+      let t = '';
+      for (let k = s; k < i; k++) t += String.fromCharCode(b[k]);
+      return t;
+    };
+    function literal() {
+      i++;
+      const out = [];
+      let depth = 1;
+      while (i < n) {
+        const c = b[i++];
+        if (c === 92) {
+          const d = b[i++];
+          if (d === 110) out.push(10); else if (d === 114) out.push(13); else if (d === 116) out.push(9);
+          else if (d === 98) out.push(8); else if (d === 102) out.push(12);
+          else if (d === 13) { if (b[i] === 10) i++; } // line continuation
+          else if (d === 10) { /* line continuation */ }
+          else if (d >= 48 && d <= 55) {
+            let v = d - 48;
+            for (let k = 0; k < 2 && b[i] >= 48 && b[i] <= 55; k++) v = v * 8 + b[i++] - 48;
+            out.push(v & 255);
+          } else if (d !== undefined) out.push(d);
+        } else if (c === 40) { depth++; out.push(c); }
+        else if (c === 41) { if (--depth === 0) return out; out.push(c); }
+        else if (c === 13) { out.push(10); if (b[i] === 10) i++; }
+        else out.push(c);
+      }
+      throw new Error('unterminated string');
+    }
+    function hex() {
+      i++;
+      const out = [];
+      let hi = -1;
+      while (i < n && b[i] !== 62) {
+        const c = b[i++];
+        const v = c >= 48 && c <= 57 ? c - 48 : c >= 65 && c <= 70 ? c - 55 : c >= 97 && c <= 102 ? c - 87 : -1;
+        if (v < 0) continue;
+        if (hi < 0) hi = v; else { out.push(hi * 16 + v); hi = -1; }
+      }
+      if (i >= n) throw new Error('unterminated hex string');
+      i++;
+      if (hi >= 0) out.push(hi * 16);
+      return out;
+    }
+    function value() {
+      skipWs();
+      if (i >= n) throw new Error('unexpected end');
+      const c = b[i];
+      if (c === 40) return { s: literal() };
+      if (c === 60 && b[i + 1] === 60) {
+        i += 2;
+        for (;;) { skipWs(); if (i >= n) throw new Error('unterminated dictionary'); if (b[i] === 62 && b[i + 1] === 62) { i += 2; return { d: true }; } value(); }
+      }
+      if (c === 60) return { s: hex() };
+      if (c === 91) {
+        i++;
+        const a = [];
+        for (;;) { skipWs(); if (i >= n) throw new Error('unterminated array'); if (b[i] === 93) { i++; return { a }; } a.push(value()); }
+      }
+      if (c === 47) { i++; return { name: regular().replace(/#([0-9a-f]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))) }; }
+      if (CS_DELIM.has(c)) { i++; return { junk: true }; }
+      const t = regular();
+      if (CS_NUM.test(t)) return { n: parseFloat(t) };
+      if (t === 'true' || t === 'false' || t === 'null') return { k: t };
+      return { op: t };
+    }
+    let args = [], argStart = -1;
+    for (;;) {
+      skipWs();
+      if (i >= n) break;
+      const start = i;
+      const v = value();
+      if (v.op === undefined) { if (argStart < 0) argStart = start; args.push(v); continue; }
+      if (v.op === 'BI') { // inline image: skip its data up to "EI"
+        for (;;) { const w = value(); if (w.op === 'ID') break; }
+        let j = i + 1;
+        while (j < n - 1 && !(b[j] === 69 && b[j + 1] === 73 && CS_WS.has(b[j - 1]) && (j + 2 >= n || CS_WS.has(b[j + 2]) || CS_DELIM.has(b[j + 2])))) j++;
+        if (j >= n - 1) throw new Error('unterminated inline image');
+        i = j + 2;
+      }
+      ops.push({ op: v.op, args, start: argStart >= 0 ? argStart : start, end: i });
+      args = []; argStart = -1;
+    }
+    return ops;
+  }
+
+  function stripCoveredText(pdf, model, pl) {
+    const { PDFName, PDFArray, PDFDict, PDFRef, PDFNumber, PDFRawStream, decodePDFRawStream } = root.PDFLib;
+    const ctx = pdf.context;
+    const N = k => PDFName.of(k);
+    const look = (dict, key) => { try { return dict instanceof PDFDict ? ctx.lookup(dict.get(N(key))) : undefined; } catch (e) { return undefined; } };
+    const num = o => { const v = ctx.lookup(o); return v instanceof PDFNumber ? v.asNumber() : NaN; };
+    const nm = o => (o instanceof PDFName ? o.decodeText() : undefined);
+    const mul = (m, k) => [m[0] * k[0] + m[1] * k[2], m[0] * k[1] + m[1] * k[3], m[2] * k[0] + m[3] * k[2],
+      m[2] * k[1] + m[3] * k[3], m[4] * k[0] + m[5] * k[2] + k[4], m[4] * k[1] + m[5] * k[3] + k[5]];
+    const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    const ID = [1, 0, 0, 1, 0, 0];
+    const fmt = v => { const t = (Math.round(v * 1000) / 1000).toFixed(3).replace(/\.?0+$/, ''); return t === '-0' ? '0' : t; };
+    const hexOf = bs => bs.map(x => (x < 16 ? '0' : '') + x.toString(16)).join('');
+    const decode = st => decodePDFRawStream(st).decode();
+
+    // glyph widths (1/1000 of the font size) of the fonts we can measure exactly
+    const fonts = new Map();
+    function fontInfo(res, name) {
+      const fd = look(look(res, 'Font'), name);
+      if (!(fd instanceof PDFDict)) return null;
+      if (fonts.has(fd)) return fonts.get(fd);
+      let info = null;
+      try {
+        const sub = nm(fd.get(N('Subtype')));
+        if (sub === 'Type0') {
+          const desc = look(fd, 'DescendantFonts');
+          const cid = desc instanceof PDFArray ? ctx.lookup(desc.get(0)) : null;
+          if (nm(ctx.lookup(fd.get(N('Encoding')))) === 'Identity-H' && cid instanceof PDFDict) {
+            const dwo = look(cid, 'DW');
+            const dw = dwo ? num(dwo) : 1000;
+            const single = new Map(), ranges = [];
+            const w = look(cid, 'W');
+            const arr = w instanceof PDFArray ? w.asArray().map(o => ctx.lookup(o)) : [];
+            for (let k = 0; k < arr.length;) {
+              const first = num(arr[k]);
+              if (arr[k + 1] instanceof PDFArray) { arr[k + 1].asArray().forEach((o, j) => single.set(first + j, num(o))); k += 2; }
+              else { ranges.push([first, num(arr[k + 1]), num(arr[k + 2])]); k += 3; }
+            }
+            info = { bpc: 2, simple: false, width: c => {
+              if (single.has(c)) return single.get(c);
+              for (const r of ranges) if (c >= r[0] && c <= r[1]) return r[2];
+              return dw;
+            } };
+          }
+        } else if (sub === 'Type1' || sub === 'TrueType' || sub === 'MMType1') {
+          const widths = look(fd, 'Widths');
+          const first = num(fd.get(N('FirstChar')));
+          const mw = look(look(fd, 'FontDescriptor'), 'MissingWidth');
+          const missing = mw ? num(mw) : 0;
+          if (widths instanceof PDFArray && Number.isFinite(first)) {
+            const ws = widths.asArray().map(num);
+            info = { bpc: 1, simple: true, width: c => (c >= first && c - first < ws.length && Number.isFinite(ws[c - first]) ? ws[c - first] : missing) };
+          } else if (/courier/i.test(nm(fd.get(N('BaseFont'))) || '')) {
+            info = { bpc: 1, simple: true, width: () => 600 }; // standard Courier: every glyph is 600 wide
+          }
+        }
+      } catch (e) { info = null; }
+      fonts.set(fd, info);
+      return info;
+    }
+
+    const forms = new Map(); // form ref -> { ref, stream, draws, edited bytes, removed, left }
+    const images = new Map(); // image ref -> { ref, draws, hidden (draws completely under a cover) }
+    let removed = 0, left = 0;
+
+    // run one content stream; returns the new bytes (or null when nothing changed)
+    let runs = 0;
+    function run(bytes, res, gs0, covers, vpT, depth) {
+      if (++runs > 4000) throw new Error('too many nested drawings');
+      const ops = parseContent(bytes);
+      let gs = Object.assign({}, gs0);
+      const stack = [];
+      let Tm = ID, Tlm = ID, lost = false;
+      const edits = [];
+      let mine = 0, notMine = 0;
+      const covered = p => covers.some(r => p[0] > r.x && p[0] < r.right && p[1] > r.top && p[1] < r.bottom);
+      const n = (a, k) => (a[k] && a[k].n !== undefined ? a[k].n : NaN);
+      const newLine = (tx, ty) => { Tlm = mul([1, 0, 0, 1, tx, ty], Tlm); Tm = Tlm; lost = false; };
+      function show(items) { // -> TJ items with the covered glyphs replaced by offsets, or null
+        const f = gs.font, k = gs.size * gs.Th;
+        const full = () => mul(Tm, mul(gs.ctm, vpT));
+        if (lost || !f || !Number.isFinite(k)) {
+          if (!lost && covered(apply(full(), 0, 0.3 * gs.size + gs.Ts))) notMine++;
+          lost = true; // position of the following text unknown until the next line command
+          return null;
+        }
+        const out = [];
+        let cut = 0;
+        const pushNum = v => { const l = out[out.length - 1]; if (l && l.n !== undefined) l.n += v; else out.push({ n: v }); };
+        const pushBytes = bs => { const l = out[out.length - 1]; if (l && l.s) l.s.push(...bs); else out.push({ s: [...bs] }); };
+        const move = tx => { Tm = [Tm[0], Tm[1], Tm[2], Tm[3], Tm[4] + tx * Tm[0], Tm[5] + tx * Tm[1]]; };
+        for (const it of items) {
+          if (it.n !== undefined) { move(-it.n / 1000 * k); pushNum(it.n); continue; }
+          if (!it.s) continue;
+          const s = it.s;
+          let p = 0;
+          for (; p + f.bpc <= s.length; p += f.bpc) {
+            const code = f.bpc === 2 ? (s[p] << 8) | s[p + 1] : s[p];
+            const w0 = f.width(code) / 1000;
+            const tx = (w0 * gs.size + gs.Tc + (f.simple && code === 32 ? gs.Tw : 0)) * gs.Th;
+            const mid = apply(full(), w0 / 2 * k, 0.3 * gs.size + gs.Ts);
+            if (covered(mid) && k !== 0) { cut++; pushNum(-tx * 1000 / k); }
+            else pushBytes(s.slice(p, p + f.bpc));
+            move(tx);
+          }
+          if (p < s.length) pushBytes(s.slice(p));
+        }
+        if (!cut) return null;
+        mine += cut;
+        return '[' + out.map(e => (e.s ? '<' + hexOf(e.s) + '>' : fmt(e.n))).join(' ') + '] TJ';
+      }
+      for (const o of ops) {
+        const a = o.args;
+        switch (o.op) {
+          case 'q': stack.push(gs); gs = Object.assign({}, gs); break;
+          case 'Q': if (stack.length) gs = stack.pop(); break;
+          case 'cm': { const m = [0, 1, 2, 3, 4, 5].map(k => n(a, k)); if (m.every(Number.isFinite)) gs.ctm = mul(m, gs.ctm); break; }
+          case 'BT': Tm = Tlm = ID; lost = false; break;
+          case 'Tf': gs.font = a[0] && a[0].name !== undefined ? fontInfo(res, a[0].name) : null; gs.size = n(a, 1); break;
+          case 'Tc': gs.Tc = n(a, 0) || 0; break;
+          case 'Tw': gs.Tw = n(a, 0) || 0; break;
+          case 'Tz': gs.Th = (Number.isFinite(n(a, 0)) ? n(a, 0) : 100) / 100; break;
+          case 'TL': gs.TL = n(a, 0) || 0; break;
+          case 'Ts': gs.Ts = n(a, 0) || 0; break;
+          case 'Td': newLine(n(a, 0) || 0, n(a, 1) || 0); break;
+          case 'TD': gs.TL = -(n(a, 1) || 0); newLine(n(a, 0) || 0, n(a, 1) || 0); break;
+          case 'Tm': { const m = [0, 1, 2, 3, 4, 5].map(k => n(a, k)); if (m.every(Number.isFinite)) { Tm = Tlm = m; lost = false; } else lost = true; break; }
+          case 'T*': newLine(0, -gs.TL); break;
+          case 'Tj': case 'TJ': case "'": case '"': {
+            let prefix = '';
+            if (o.op === '"') { gs.Tw = n(a, 0) || 0; gs.Tc = n(a, 1) || 0; prefix = `${fmt(gs.Tw)} Tw ${fmt(gs.Tc)} Tc `; }
+            if (o.op === "'" || o.op === '"') { newLine(0, -gs.TL); prefix += 'T* '; }
+            const last = a[a.length - 1];
+            const items = o.op === 'TJ' ? (last && last.a ? last.a : []) : (last && last.s ? [last] : []);
+            const repl = show(items);
+            if (repl) edits.push({ start: o.start, end: o.end, text: prefix + repl });
+            break;
+          }
+          case 'Do': {
+            if (depth > 6 || !a[0] || a[0].name === undefined) break;
+            const xo = look(res, 'XObject');
+            const ref = xo instanceof PDFDict ? xo.get(N(a[0].name)) : undefined;
+            const st = ref instanceof PDFRef ? ctx.lookup(ref) : undefined;
+            if (!(st instanceof PDFRawStream)) break;
+            const subtype = nm(st.dict.get(N('Subtype')));
+            if (subtype === 'Image') { // an old logo drawn completely under a cover
+              const m = mul(gs.ctm, vpT);
+              const pts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(q => apply(m, q[0], q[1]));
+              const box = { x: Math.min(...pts.map(q => q[0])), right: Math.max(...pts.map(q => q[0])),
+                top: Math.min(...pts.map(q => q[1])), bottom: Math.max(...pts.map(q => q[1])) };
+              const img = images.get(ref.toString()) || { ref, draws: 0, hidden: 0 };
+              images.set(ref.toString(), img);
+              img.draws++;
+              if (covers.some(r => inside(box, r, 1))) img.hidden++;
+              break;
+            }
+            if (subtype !== 'Form') break;
+            const key = ref.toString();
+            const f = forms.get(key) || { ref, stream: st, draws: 0, bytes: null, removed: 0, left: 0 };
+            forms.set(key, f);
+            const first = ++f.draws === 1; // a drawing used more than once is left alone (see below)
+            const mo = look(st.dict, 'Matrix');
+            const fm = mo instanceof PDFArray && mo.size() === 6 ? mo.asArray().map(num) : ID;
+            const fres = look(st.dict, 'Resources') || res;
+            try { // run again on every use, so drawings inside it are counted too
+              const r = run(decode(st), fres, Object.assign({}, gs, { ctm: mul(fm.every(Number.isFinite) ? fm : ID, gs.ctm) }), covers, vpT, depth + 1);
+              if (first) { f.bytes = r.bytes; f.removed = r.removed; f.left = r.left; }
+            } catch (e) { if (first) f.left++; }
+            break;
+          }
+          default: break;
+        }
+      }
+      if (!edits.length) return { bytes: null, removed: 0, left: notMine };
+      const enc = new TextEncoder();
+      const parts = [];
+      let at = 0;
+      for (const e of edits) { parts.push(bytes.subarray(at, e.start), enc.encode(e.text)); at = e.end; }
+      parts.push(bytes.subarray(at));
+      const outBytes = new Uint8Array(parts.reduce((t, p) => t + p.length, 0));
+      let off = 0;
+      for (const p of parts) { outBytes.set(p, off); off += p.length; }
+      return { bytes: outBytes, removed: mine, left: notMine };
+    }
+
+    // put new bytes into an existing stream object (same object number, same dictionary)
+    function replaceStream(ref, old, bytes) {
+      const dict = old.dict.clone(ctx);
+      ['Filter', 'DecodeParms', 'DL', 'Length'].forEach(k => dict.delete(N(k)));
+      const packed = ctx.flateStream(bytes);
+      dict.set(N('Filter'), N('FlateDecode'));
+      dict.set(N('Length'), PDFNumber.of(packed.contents.length));
+      ctx.assign(ref, PDFRawStream.of(dict, packed.contents));
+    }
+
+    const pages = pdf.getPages();
+    const contentRefs = pages.map(page => {
+      let c = page.node.get(N('Contents'));
+      if (c instanceof PDFRef && ctx.lookup(c) instanceof PDFArray) c = ctx.lookup(c);
+      return (c instanceof PDFArray ? c.asArray() : [c]).filter(r => r instanceof PDFRef);
+    });
+    const useCount = new Map();
+    contentRefs.flat().forEach(r => useCount.set(r.toString(), (useCount.get(r.toString()) || 0) + 1));
+
+    // every page is read (pages without covers too), so a drawing shared between pages is never cut
+    for (const pg of model.pages) {
+      const covers = [...pl.erase, ...pl.boxes].filter(e => e.page === pg.index).map(e => e.rect);
+      const refs = contentRefs[pg.index];
+      if (!refs || !refs.length) continue;
+      try {
+        const streams = refs.map(r => ctx.lookup(r));
+        if (!streams.every(st => st instanceof PDFRawStream)) { if (covers.length) left++; continue; }
+        const chunks = streams.map(decode);
+        const all = new Uint8Array(chunks.reduce((t, c) => t + c.length + 1, 0));
+        let off = 0;
+        for (const c of chunks) { all.set(c, off); all[off + c.length] = 10; off += c.length + 1; }
+        const res = pages[pg.index].node.Resources();
+        const r = run(all, res, { ctm: ID, font: null, size: 0, Tc: 0, Tw: 0, Th: 1, TL: 0, Ts: 0 }, covers, pg.vp.transform, 0);
+        left += r.left;
+        if (!r.bytes) continue;
+        if (refs.some(ref => useCount.get(ref.toString()) > 1)) { left += r.removed; continue; } // shared with another page
+        replaceStream(refs[0], streams[0], r.bytes);
+        refs.slice(1).forEach((ref, k) => replaceStream(ref, streams[k + 1], new Uint8Array(0)));
+        removed += r.removed;
+      } catch (e) { if (covers.length) left++; }
+    }
+    for (const f of forms.values()) {
+      left += f.left;
+      if (!f.bytes) continue;
+      if (f.draws > 1) { left += f.removed; continue; }
+      try { replaceStream(f.ref, f.stream, f.bytes); removed += f.removed; } catch (e) { left += f.removed; }
+    }
+    // an image that is only ever drawn under covers (an old logo) becomes a blank 1×1 pixel
+    let images0 = 0;
+    for (const img of images.values()) {
+      if (!img.draws || img.hidden !== img.draws) continue;
+      try {
+        const dict = ctx.obj({ Type: 'XObject', Subtype: 'Image', Width: 1, Height: 1, ColorSpace: 'DeviceGray', BitsPerComponent: 8 });
+        ctx.assign(img.ref, PDFRawStream.of(dict, new Uint8Array([255])));
+        images0++;
+      } catch (e) { /* keep it */ }
+    }
+    return { removed, left, images: images0 };
+  }
+
   async function rebrand(bytes, model, pl, s) {
     const { PDFDocument, StandardFonts, rgb } = root.PDFLib;
     let pdf, raster = false;
@@ -459,6 +876,11 @@
     } catch (e) {
       pdf = await rasterBase(bytes); // protected/odd PDFs: rebuild from rendered pages
       raster = true;
+    }
+    // 0) take the old agency's text under the covers out of the pages, before anything is drawn
+    let hiddenText = { removed: 0, left: 0, images: 0 };
+    if (!raster) {
+      try { hiddenText = stripCoveredText(pdf, model, pl); } catch (e) { hiddenText = { removed: 0, left: 1, images: 0 }; }
     }
     const font = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -736,6 +1158,39 @@
     }
     await Promise.all(jobs);
 
+    // 3b) clickable links on the replaced branding go too (e.g. the old agency's address → maps and its
+    //     phone → tel:), otherwise the new header would still open the old agency's details
+    let linksRemoved = 0;
+    if (!raster) {
+      const { PDFName, PDFArray, PDFRef } = root.PDFLib;
+      const replaced = [...pl.erase, ...pl.boxes];
+      const dropped = [];
+      for (const pg of model.pages) {
+        const page = pdfPages[pg.index];
+        const annots = page.node.Annots();
+        if (!annots) continue;
+        const keep = [];
+        for (let i = 0; i < annots.size(); i++) {
+          let drop = false;
+          try {
+            const a = annots.lookup(i);
+            const r0 = a.lookup(PDFName.of('Rect'), PDFArray);
+            if (String(a.get(PDFName.of('Subtype'))) === '/Link' && r0) {
+              const v = pg.vp.convertToViewportRectangle(r0.asArray().map(n => n.asNumber()));
+              const r = { x: Math.min(v[0], v[2]), right: Math.max(v[0], v[2]), top: Math.min(v[1], v[3]), bottom: Math.max(v[1], v[3]) };
+              drop = W(r) > 0 && Hh(r) > 0 && replaced.some(e => e.page === pg.index && sharedArea(r, e.rect) >= 0.5 * W(r) * Hh(r));
+            }
+          } catch (e) { drop = false; }
+          if (drop) { linksRemoved++; if (annots.get(i) instanceof PDFRef) dropped.push(annots.get(i)); }
+          else keep.push(annots.get(i));
+        }
+        if (keep.length !== annots.size()) page.node.set(PDFName.of('Annots'), pdf.context.obj(keep));
+      }
+      // blank the link objects themselves, so their old web address / phone number is not left in the file
+      const stillUsed = new Set(pdfPages.flatMap(p => { const a = p.node.Annots(); return a ? a.asArray().map(String) : []; }));
+      dropped.filter(r => !stillUsed.has(String(r))).forEach(r => pdf.context.assign(r, root.PDFLib.PDFNull));
+    }
+
     // 4) neutral document metadata with the new agency (no ticket data touched)
     try {
       pdf.setTitle(`${name || 'Travel'} – Travel Itinerary`);
@@ -746,13 +1201,47 @@
       pdf.setKeywords([]);
     } catch (e) { /* ignore */ }
 
+    // 5) objects nothing uses any more (the old links, their addresses, replaced lists) leave the file
+    if (!raster) { try { dropUnusedObjects(pdf); } catch (e) { /* keep them rather than risk the file */ } }
+
     const out = await pdf.save();
-    return { bytes: out, footerPages, addedPage, raster };
+    return { bytes: out, footerPages, addedPage, raster, linksRemoved, hiddenTextRemoved: hiddenText.removed, hiddenTextLeft: hiddenText.left, hiddenImagesRemoved: hiddenText.images };
+  }
+
+  // Remove every object that can no longer be reached from the document (like "garbage collection" in
+  // qpdf / mutool clean): pdf-lib writes all objects it read, used or not.
+  function dropUnusedObjects(pdf) {
+    const { PDFRef, PDFDict, PDFArray, PDFStream, PDFInvalidObject } = root.PDFLib;
+    const ctx = pdf.context;
+    const seen = new Set();
+    const todo = [ctx.trailerInfo.Root, ctx.trailerInfo.Info, ctx.trailerInfo.Encrypt, ctx.trailerInfo.ID].filter(Boolean);
+    while (todo.length) {
+      const o = todo.pop();
+      if (o instanceof PDFRef) {
+        if (seen.has(o.toString())) continue;
+        seen.add(o.toString());
+        const v = ctx.lookup(o);
+        if (v) todo.push(v);
+      } else if (o instanceof PDFDict) o.values().forEach(v => todo.push(v));
+      else if (o instanceof PDFArray) o.asArray().forEach(v => todo.push(v));
+      else if (o instanceof PDFStream) todo.push(o.dict);
+      else if (o instanceof PDFInvalidObject) return; // cannot see its references: keep everything
+    }
+    for (const [ref] of ctx.enumerateIndirectObjects()) if (!seen.has(ref.toString())) ctx.delete(ref);
   }
 
   /* Optional: turn every page into an image so the hidden old text is gone too */
   async function flatten(bytes, scale = 2.5) {
     const doc = await rasterBase(bytes, scale);
+    try { // keep the new agency's document details (title, author, …)
+      const src = await root.PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+      const t = src.getTitle(), a = src.getAuthor(), sub = src.getSubject(), c = src.getCreator(), pr = src.getProducer();
+      if (t) doc.setTitle(t);
+      if (a) doc.setAuthor(a);
+      if (sub) doc.setSubject(sub);
+      if (c) doc.setCreator(c);
+      if (pr) doc.setProducer(pr);
+    } catch (e) { /* metadata is optional */ }
     return doc.save();
   }
 

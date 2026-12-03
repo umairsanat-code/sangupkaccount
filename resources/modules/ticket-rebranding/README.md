@@ -72,8 +72,12 @@ are right-aligned.
 | Agency booking portal (e.g. "Agente de viajes" layout) | Top logo, agency name, agent and e-mail/phone, replaced by a full-width branded header |
 | Travelport **ViewTrip** | Blue ViewTrip banner, the agency block under "Your Reservation Code", ViewTrip print header/URL and the © Travelport line |
 | Sabre **Virtually There** | "your travel details pinpointed" banner and Sabre logo |
-| Amadeus / GDS text itinerary | The agency name/address/phone block at the top left (booking code, date and passenger on the right stay) |
+| Amadeus / GDS text itinerary (English or Spanish) | The agency name/address/phone block at the top left (booking code, date and passenger on the right stay), and the agency's sign-off line under the itinerary (e.g. "TRAVEL EMISSION"), which becomes your agency name |
+| Ticket printed from a browser or webmail (Gmail, Outlook, …) | Also the browser's print header and footer (date/time, e-mail subject and address, web address, "1/2" page count); page numbers are redrawn as "Page 1 of 2" |
 | Anything else | Smart detection of agency lines (travel/tours/agency words, phone, e-mail) at the top of page 1 |
+
+Clickable links on the replaced branding (for example the old address opening
+Google Maps, or the old phone number as a `tel:` link) are removed as well.
 
 Under **Advanced options**, *Old agency words to detect* (for example
 `SANGU, PLANET TOURS, 631028871`) also replaces any other line that mentions
@@ -83,12 +87,17 @@ the old agency. Lines that also contain booking data are skipped.
 
 * **Tickets never leave the user's computer.** All processing happens in the
   browser with pdf.js and pdf-lib, and nothing is uploaded to the server.
-* **Flight and passenger data are not modified.** The original page content
-  is kept unchanged. The app only adds layers on top: it covers the old
-  branding and draws the new one.
+* **Flight and passenger data are not modified.** The app adds layers on top
+  of the original pages: it covers the old branding and draws the new one.
+  Flight and passenger text stays exactly as it was, in the same place.
 * Before drawing, every area is checked against every passenger/flight text
   item and image. Any area that would touch ticket data is skipped and listed
   in the report shown with the preview.
-* Covered old text is still inside the PDF, hidden under the new layer. To
-  remove it completely, tick **Advanced → Secure output: flatten pages to
-  images**. The text can then no longer be selected.
+* **The old branding is taken out of the file, not only covered.** Old text
+  under the new branding is removed from the page (a search or copy no longer
+  finds it), an old logo that is only drawn under the new branding becomes a
+  blank pixel, old links are removed, and the document details (title,
+  author) carry your agency name. The report lists what was removed.
+* If some old text cannot be removed safely (rare fonts), the report says so.
+  Tick **Advanced → Secure output: flatten pages to images** to remove
+  everything; the text can then no longer be selected.

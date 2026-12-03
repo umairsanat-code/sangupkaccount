@@ -229,7 +229,9 @@
   }
 
   function outName(orig, agency) {
-    const base = orig.replace(/\.pdf$/i, '');
+    const base = orig.replace(/\.pdf$/i, '')
+      .replace(/\s+-\s+\S+@\S+\s+-\s+(Gmail|Outlook|Yahoo Mail|Mail)$/i, '') // title of a webmail print: "… - me@x.com - Gmail"
+      .replace(/[\s_–—-]+$/, '');
     const slug = agency.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').slice(0, 40);
     return `${base}${slug ? ' - ' + slug : ''}.pdf`;
   }
@@ -258,9 +260,16 @@
     if (s.notes.trim()) added.push(res.footerPages.length ? `notes footer on page ${res.footerPages.join(', ')}` : 'notes footer');
     if (res.addedPage) added.push('an extra notes page at the end (last page was full)');
     rows.push(['New branding', esc(added.join(' · '))]);
+    const gone = [];
+    if (res.hiddenTextRemoved) gone.push('the old text under the new branding (search and copy no longer find it)');
+    if (res.hiddenImagesRemoved) gone.push(`${res.hiddenImagesRemoved} old logo image${res.hiddenImagesRemoved > 1 ? 's' : ''}`);
+    if (res.linksRemoved) gone.push(`${res.linksRemoved} old link${res.linksRemoved > 1 ? 's' : ''} (address / phone / website)`);
+    if (s.flatten) gone.push('all selectable text (secure output: pages are images)');
+    if (gone.length) rows.push(['Removed from the file', esc(gone.join(' · '))]);
     rows.push(['Ticket data', `<span class="ok">✓ ${plan.protectedCount} passenger / flight text items kept exactly as they were, none covered</span>`, 'safe']);
     plan.warnings.forEach(w => rows.push(['Note', esc(w), 'warnrow']));
     if (res.raster) rows.push(['Note', 'This PDF is protected, so pages were rebuilt as images.', 'warnrow']);
+    if (res.hiddenTextLeft && !s.flatten) rows.push(['Note', 'Some old text under the new branding could not be taken out of this PDF. It is hidden, but a search could still find it: tick Advanced → Secure output to remove it completely.', 'warnrow']);
     $('report').innerHTML = rows.map(([k, v, cls]) => `<div class="row ${cls || ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
     $('report').hidden = false;
   }
