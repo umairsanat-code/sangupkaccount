@@ -46,7 +46,8 @@ class PnrTrackerController extends Controller
         }
 
         if ($tab === 'open') {
-            $tickets = $query->open()->orderBy('time_limit')->get();
+            // latest time limit on top; the same time limit: newest PNR first
+            $tickets = $query->open()->orderByDesc('time_limit')->orderByDesc('id')->get();
         } elseif ($tab === 'ticketed') {
             // newest issued first; older bookings (before the tracker existed) have no ticketed date
             $tickets = $query->whereIn('status', DailySaleTicket::TICKETED_STATUSES)
