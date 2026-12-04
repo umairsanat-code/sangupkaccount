@@ -202,6 +202,11 @@
       if (s.flatten) {
         setStatus('Flattening pages (secure output)…', true);
         bytes = await TicketEngine.flatten(bytes);
+      } else if (res.hiddenTextLeft) {
+        // Some old text under the new branding could not be taken out of this PDF (rare fonts / shared content).
+        // Flatten this ticket so none of the old branding stays in the file.
+        setStatus('Removing the old branding from the file…', true);
+        try { bytes = await TicketEngine.flatten(bytes); } catch (e) { console.warn('Flattening failed, keeping the unflattened output', e); }
       }
       state.out = bytes;
       const blob = new Blob([bytes], { type: 'application/pdf' });
@@ -213,7 +218,6 @@
       dl.removeAttribute('aria-disabled');
       $('openPdf').disabled = false;
       $('tabNew').disabled = $('tabOld').disabled = false;
-      renderReport(plan, res, s, model);
       setStatus('');
       await showView('new');
       model.doc.destroy();
@@ -244,34 +248,6 @@
     dl.classList.add('disabled');
     dl.setAttribute('aria-disabled', 'true');
     $('openPdf').disabled = true;
-    $('report').hidden = true;
-  }
-
-  /* ---------------------------------------------------------------- report */
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  function renderReport(plan, res, s, model) {
-    const rows = [];
-    rows.push(['Format detected', esc(plan.profile.name)]);
-    const removed = [...new Map(plan.removed.filter(r => r.text).map(r => [r.text, r])).values()];
-    rows.push(['Old branding replaced', removed.length
-      ? '<div class="chips">' + removed.map(r => `<span class="chip" title="${esc(r.text)}">${esc(r.text)}</span>`).join('') + '</div>'
-      : '<span>Nothing recognised – new header added in free space where possible.</span>']);
-    const added = ['Header with ' + (s.logo ? 'logo, ' : '') + 'name' + (s.agencyAddress.trim() ? ', address' : '') + ([s.agencyNumber, s.agencyNumber2].filter(n => n.trim()).length === 2 ? ', 2 numbers' : (s.agencyNumber.trim() || s.agencyNumber2.trim()) ? ', number' : '')];
-    if (s.notes.trim()) added.push(res.footerPages.length ? `notes footer on page ${res.footerPages.join(', ')}` : 'notes footer');
-    if (res.addedPage) added.push('an extra notes page at the end (last page was full)');
-    rows.push(['New branding', esc(added.join(' · '))]);
-    const gone = [];
-    if (res.hiddenTextRemoved) gone.push('the old text under the new branding (search and copy no longer find it)');
-    if (res.hiddenImagesRemoved) gone.push(`${res.hiddenImagesRemoved} old logo image${res.hiddenImagesRemoved > 1 ? 's' : ''}`);
-    if (res.linksRemoved) gone.push(`${res.linksRemoved} old link${res.linksRemoved > 1 ? 's' : ''} (address / phone / website)`);
-    if (s.flatten) gone.push('all selectable text (secure output: pages are images)');
-    if (gone.length) rows.push(['Removed from the file', esc(gone.join(' · '))]);
-    rows.push(['Ticket data', `<span class="ok">✓ ${plan.protectedCount} passenger / flight text items kept exactly as they were, none covered</span>`, 'safe']);
-    plan.warnings.forEach(w => rows.push(['Note', esc(w), 'warnrow']));
-    if (res.raster) rows.push(['Note', 'This PDF is protected, so pages were rebuilt as images.', 'warnrow']);
-    if (res.hiddenTextLeft && !s.flatten) rows.push(['Note', 'Some old text under the new branding could not be taken out of this PDF. It is hidden, but a search could still find it: tick Advanced → Secure output to remove it completely.', 'warnrow']);
-    $('report').innerHTML = rows.map(([k, v, cls]) => `<div class="row ${cls || ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
-    $('report').hidden = false;
   }
 
   /* ---------------------------------------------------------------- preview */

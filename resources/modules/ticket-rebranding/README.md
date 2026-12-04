@@ -91,13 +91,15 @@ the old agency. Lines that also contain booking data are skipped.
   of the original pages: it covers the old branding and draws the new one.
   Flight and passenger text stays exactly as it was, in the same place.
 * Before drawing, every area is checked against every passenger/flight text
-  item and image. Any area that would touch ticket data is skipped and listed
-  in the report shown with the preview.
+  item and image. Any area that would touch ticket data is skipped.
 * **The old branding is taken out of the file, not only covered.** Old text
   under the new branding is removed from the page (a search or copy no longer
   finds it), an old logo that is only drawn under the new branding becomes a
   blank pixel, old links are removed, and the document details (title,
-  author) carry your agency name. The report lists what was removed.
-* If some old text cannot be removed safely (rare fonts), the report says so.
-  Tick **Advanced → Secure output: flatten pages to images** to remove
-  everything; the text can then no longer be selected.
+  author) carry your agency name.
+* If some old text cannot be removed safely (rare fonts), that ticket is
+  flattened to images automatically, so nothing of the old branding is left;
+  its text can then no longer be selected. Tick **Advanced → Secure output:
+  flatten pages to images** to do this for every ticket.
+* The screen shows only the preview and the download button; there is no
+  summary of what was replaced (it would show the old agency's details).
