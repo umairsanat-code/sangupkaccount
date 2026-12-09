@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CardPayment;
 use App\Models\DailySaleTicket;
 use App\Models\DailySaleTicketPayment;
+use App\Services\Pnr\AlertRunner;
 use App\Services\Pnr\PnrRules;
 use App\Services\Pnr\PnrTracker;
 use App\Services\Pnr\TravelReminderSender;
@@ -31,10 +32,13 @@ class PnrTrackerController extends Controller
     public function index(Request $request)
     {
         $tab = in_array($request->tab, self::TABS, true) ? $request->tab : 'open';
+        // "✅ Ticketed this month" card: the Ticketed tab, only the tickets issued since the 1st (Madrid)
+        $period = $tab === 'ticketed' && $request->period === 'month' ? 'month' : null;
         $search = trim((string) $request->q);
         $now = Carbon::now();
         $thresholds = PnrTracker::thresholds();
         $user = auth()->user();
+        $monthStart = Carbon::now(PnrTracker::TIMEZONE)->startOfMonth();
 
         $query = DailySaleTicket::visibleTo($user)->with(['airline', 'user']);
         if ($search !== '') {
@@ -50,8 +54,12 @@ class PnrTrackerController extends Controller
             $tickets = $query->open()->orderByDesc('time_limit')->orderByDesc('id')->get();
         } elseif ($tab === 'ticketed') {
             // newest issued first; older bookings (before the tracker existed) have no ticketed date
-            $tickets = $query->whereIn('status', DailySaleTicket::TICKETED_STATUSES)
-                ->orderByRaw('ticketed_at IS NULL, ticketed_at DESC')->orderByDesc('date')->orderByDesc('id')
+            if ($period === 'month') {
+                $query->ticketedSince($monthStart);
+            } else {
+                $query->whereIn('status', DailySaleTicket::TICKETED_STATUSES);
+            }
+            $tickets = $query->orderByRaw('ticketed_at IS NULL, ticketed_at DESC')->orderByDesc('date')->orderByDesc('id')
                 ->paginate(50)->withQueryString();
         } elseif ($tab === 'closed') {
             $tickets = $query->whereIn('status', DailySaleTicket::CLOSED_STATUSES)
@@ -68,12 +76,13 @@ class PnrTrackerController extends Controller
             $counts[$level === PnrTracker::LAST_CALL ? PnrTracker::URGENT : $level]++;
             $openTotal++;
         }
-        $monthStart = Carbon::now(PnrTracker::TIMEZONE)->startOfMonth()->timezone('UTC');
-        $ticketedThisMonth = DailySaleTicket::visibleTo($user)->whereIn('status', DailySaleTicket::TICKETED_STATUSES)
-            ->where('ticketed_at', '>=', $monthStart)->count();
+        $ticketedThisMonth = DailySaleTicket::visibleTo($user)->ticketedSince($monthStart)->count();
+        $canSettings = $user->can('module.pnr_settings');
 
         return view('admin.pnr.index', [
             'tab'               => $tab,
+            'period'            => $period,
+            'monthName'         => $monthStart->format('F Y'),
             'search'            => $search,
             'tickets'           => $tickets,
             'now'               => $now,
@@ -82,7 +91,9 @@ class PnrTrackerController extends Controller
             'openTotal'         => $openTotal,
             'ticketedThisMonth' => $ticketedThisMonth,
             'seesAll'           => \App\Support\Access::seesAllBookings($user), // everyone's PNRs + the Agent column
-            'canSettings'       => $user->can('module.pnr_settings'),
+            'canSettings'       => $canSettings,
+            // admins: warn when the server cron isn't running the alert check
+            'alertCheck'        => $canSettings ? AlertRunner::status($now) : null,
             'seesFinance'       => $user->can('finance.view'),        // profit per booking
             'travel'            => TravelReminderSender::settings(),
         ] + PnrRules::lists()); // airlines, booking systems

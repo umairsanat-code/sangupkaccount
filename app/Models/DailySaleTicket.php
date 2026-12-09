@@ -78,6 +78,22 @@ class DailySaleTicket extends Model
     }
 
     /**
+     * Ticketed (or reissued) from $since on, e.g. "Ticketed this month" in the PNR Tracker. Bookings issued before
+     * the "ticketed on" date existed (2026-12) don't have one: their booking date counts instead.
+     */
+    public function scopeTicketedSince($query, Carbon $since)
+    {
+        $madrid = $since->copy()->timezone('Europe/Madrid');
+
+        return $query->whereIn('status', self::TICKETED_STATUSES)->where(function ($q) use ($madrid) {
+            $q->where('ticketed_at', '>=', $madrid->copy()->timezone('UTC'))
+              ->orWhere(function ($q) use ($madrid) {
+                  $q->whereNull('ticketed_at')->where('date', '>=', $madrid->toDateString());
+              });
+        });
+    }
+
+    /**
      * Daily Cash Book + PNR Tracker (fixed rule): Admin and SuperAdmin see every member's entries, Staff only
      * the ones they added themselves (App\Support\Access::seesAllBookings).
      */

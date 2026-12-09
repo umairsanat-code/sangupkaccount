@@ -126,22 +126,65 @@ class PnrAlertSenderTest extends TestCase
         });
     }
 
-    public function test_failed_whatsapp_is_retried_and_email_still_goes(): void
+    private function later(int $minutes): void
+    {
+        $this->now = $this->now->copy()->addMinutes($minutes);
+    }
+
+    public function test_failed_whatsapp_is_retried_further_apart_until_it_goes_and_email_still_goes(): void
     {
         $this->whatsappDown = true;
         $this->pnr('RETRY1', 3 * 60);
 
-        $first = $this->run_();
+        $first = $this->run_();                  // attempt 1 fails
         $this->assertCount(1, $first['failed']);
         Mail::assertSent(PnrTtlAlert::class, 1);
 
-        $this->run_();
-        $this->run_();
-        $this->run_(); // 4th run: stops after MAX_ATTEMPTS
+        $this->assertEmpty($this->run_()['failed']); // same minute: waits before retrying
+        $this->later(1);
+        $this->assertCount(1, $this->run_()['failed']); // attempt 2, 1 minute later
+        $this->later(1);
+        $this->run_();                           // waits 2 minutes now
+        $this->later(1);
+        $this->assertCount(1, $this->run_()['failed']); // attempt 3
+        Http::assertSentCount(3);
+
+        $this->whatsappDown = false;             // WhatsApp is back: not given up after 3 attempts any more
+        $this->later(4);
+        $result = $this->run_();                 // attempt 4
+
+        $this->assertSame(['whatsapp: RETRY1'], $result['sent']);
         $log = PnrAlertLog::where('channel', 'whatsapp')->first();
-        $this->assertSame('failed', $log->status);
-        $this->assertSame(PnrAlertSender::MAX_ATTEMPTS, (int) $log->attempts);
-        Http::assertSentCount(PnrAlertSender::MAX_ATTEMPTS);
+        $this->assertSame('sent', $log->status);
+        $this->assertSame(4, (int) $log->attempts);
+        Http::assertSentCount(4);
+        Mail::assertSent(PnrTtlAlert::class, 1); // the email went the first time and isn't repeated
+    }
+
+    public function test_retries_stop_after_max_attempts(): void
+    {
+        $this->whatsappDown = true;
+        $ticket = $this->pnr('RETRY2', 3 * 60);
+        $this->run_();
+        PnrAlertLog::where('daily_sale_ticket_id', $ticket->id)->where('channel', 'whatsapp')
+            ->update(['attempts' => PnrAlertSender::MAX_ATTEMPTS - 1]);
+
+        $this->later(20);                        // still Urgent (the next level would alert again)
+        $this->assertCount(1, $this->run_()['failed']); // the last attempt
+        $this->later(20);
+        $this->assertEmpty($this->run_()['failed']);
+
+        Http::assertSentCount(2);
+        $this->assertSame(PnrAlertSender::MAX_ATTEMPTS, (int) PnrAlertLog::where('channel', 'whatsapp')->value('attempts'));
+    }
+
+    public function test_whatsapp_goes_before_email(): void
+    {
+        $this->pnr('ORDER1', 3 * 60);
+
+        $result = $this->run_();
+
+        $this->assertSame(['whatsapp: ORDER1', 'email: ORDER1'], $result['sent']);
     }
 
     public function test_channel_not_set_up_is_skipped_without_using_attempts(): void

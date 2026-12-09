@@ -22,7 +22,8 @@ use Throwable;
  *    WhatsApp group (chosen in the settings). On-hold ones are flagged as not ticketed.
  *
  * Each send is recorded in pnr_alert_logs (level travel_hold / travel_today, ttl_at = the day), so nothing
- * is sent twice and a failed send is retried on the next runs (up to PnrAlertSender::MAX_ATTEMPTS).
+ * is sent twice and a failed send is retried on the next checks that day, further apart each time
+ * (PnrAlertLog::shouldSend).
  */
 class TravelReminderSender
 {
@@ -100,7 +101,7 @@ class TravelReminderSender
             $due = [];
             foreach ($tickets as $ticket) {
                 $log = $this->log($ticket, self::HOLD, $day, $channel);
-                if ($log->status === 'sent' || $log->attempts >= PnrAlertSender::MAX_ATTEMPTS) {
+                if (!$log->shouldSend($now)) {
                     continue;
                 }
                 // a new reminder only every N days (a failed one from today is simply retried)
@@ -131,8 +132,7 @@ class TravelReminderSender
 
         $due = [];
         foreach ($tickets as $ticket) {
-            $log = $this->log($ticket, self::TODAY, $day, self::TODAY_CHANNEL);
-            if ($log->status !== 'sent' && $log->attempts < PnrAlertSender::MAX_ATTEMPTS) {
+            if ($this->log($ticket, self::TODAY, $day, self::TODAY_CHANNEL)->shouldSend($now)) {
                 $due[] = $ticket;
             }
         }
@@ -153,13 +153,13 @@ class TravelReminderSender
 
         try {
             $this->send($channel, $level, $tickets, $now);
-            $this->mark($tickets, $level, $day, $channel, 'sent', null);
+            $this->mark($tickets, $level, $day, $channel, 'sent', null, $now);
             $result['sent'][] = "$what: $pnrs";
         } catch (NotConfiguredException $e) {
             // Not set up yet: nothing is recorded, so the reminder still goes out once it is configured.
             $result['skipped'][] = "$what: " . $e->getMessage();
         } catch (Throwable $e) {
-            $this->mark($tickets, $level, $day, $channel, 'failed', $e->getMessage());
+            $this->mark($tickets, $level, $day, $channel, 'failed', $e->getMessage(), $now);
             $result['failed'][] = "$what: " . $e->getMessage();
         }
     }
@@ -203,15 +203,10 @@ class TravelReminderSender
         ], ['status' => 'pending', 'attempts' => 0]);
     }
 
-    private function mark(array $tickets, string $level, string $day, string $channel, string $status, ?string $error): void
+    private function mark(array $tickets, string $level, string $day, string $channel, string $status, ?string $error, Carbon $now): void
     {
         foreach ($tickets as $ticket) {
-            $log = $this->log($ticket, $level, $day, $channel);
-            $log->attempts = $log->attempts + 1;
-            $log->status = $status;
-            $log->error = $error ? mb_substr($error, 0, 1000) : null;
-            $log->sent_at = $status === 'sent' ? Carbon::now() : $log->sent_at;
-            $log->save();
+            $this->log($ticket, $level, $day, $channel)->recordAttempt($status, $error, $now);
         }
     }
 }

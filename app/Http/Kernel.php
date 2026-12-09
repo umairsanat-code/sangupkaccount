@@ -38,6 +38,8 @@ class Kernel extends HttpKernel
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            // after the page is sent: PNR alert check if the server cron hasn't run it for a few minutes
+            \App\Http\Middleware\RunPnrAlertsWhenDue::class,
         ],
 
         'api' => [

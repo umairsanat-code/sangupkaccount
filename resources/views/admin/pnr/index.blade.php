@@ -31,7 +31,11 @@
     .pnr-card.active { border-color:currentColor; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
     .pnr-card[data-filter="passed"] { color:var(--passed); } .pnr-card[data-filter="urgent"] { color:var(--urgent); }
     .pnr-card[data-filter="due"] { color:var(--due); } .pnr-card[data-filter="upcoming"] { color:var(--upcoming); }
-    .pnr-card[data-filter="on_hold"] { color:var(--on-hold); } .pnr-card.ticketed { color:var(--ticketed); cursor:default; }
+    .pnr-card[data-filter="on_hold"] { color:var(--on-hold); } .pnr-card.ticketed { color:var(--ticketed); }
+    a.pnr-card, a.pnr-card:hover, a.pnr-card:focus { display:block; text-decoration:none; }
+    /* the theme makes every link in an .alert white, unreadable on these light notes */
+    .pnr-page .alert a:not(.btn) { color:inherit; font-weight:700; text-decoration:underline; }
+    .pnr-page .alert a.btn { text-decoration:none; }
     .pnr-card.zero .n { opacity:.35; }
 
     .pnr-table { margin:0; }
@@ -106,6 +110,18 @@
             </div>
         </div>
 
+        {{-- ===== Admins: the automatic alert check is not being run by the server ===== --}}
+        @if($alertCheck && !$alertCheck['cron_ok'])
+            <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center" style="gap:8px;">
+                <span>
+                    ⛔ <b>Automatic WhatsApp / email alerts are not running on the server</b>
+                    (server check: {{ $alertCheck['last_cron'] ? 'last run ' . $alertCheck['last_cron']->diffForHumans() : 'never ran' }}).
+                    Until the cron job is fixed, alerts only go out while someone has the app open.
+                </span>
+                <a href="{{ route('pnr.settings') }}#alertCheck" class="btn btn-sm btn-danger">How to fix</a>
+            </div>
+        @endif
+
         {{-- ===== Summary cards (all open PNRs this user can see) ===== --}}
         <div class="pnr-cards">
             @foreach($cards as $level => [$emoji, $label])
@@ -114,10 +130,11 @@
                     <div class="l">{{ $emoji }} {{ $label }}</div>
                 </div>
             @endforeach
-            <div class="pnr-card ticketed {{ $ticketedThisMonth ? '' : 'zero' }}">
+            <a class="pnr-card ticketed {{ $ticketedThisMonth ? '' : 'zero' }} {{ $period === 'month' ? 'active' : '' }}"
+               href="{{ route('pnr.index', ['tab' => 'ticketed', 'period' => 'month']) }}" title="Show the tickets issued this month">
                 <div class="n">{{ $ticketedThisMonth }}</div>
                 <div class="l">✅ Ticketed this month</div>
-            </div>
+            </a>
         </div>
 
         <div class="card">
@@ -132,6 +149,7 @@
                 </ul>
                 <form method="GET" action="{{ route('pnr.index') }}" class="d-flex" style="gap:6px;">
                     <input type="hidden" name="tab" value="{{ $tab }}">
+                    @if($period)<input type="hidden" name="period" value="{{ $period }}">@endif
                     <input type="search" name="q" value="{{ $search }}" class="form-control" placeholder="Search PNR, passenger or ticket no." style="min-width:240px;">
                     <button class="btn btn-outline-primary"><i class="fa fa-search"></i></button>
                 </form>
@@ -141,6 +159,12 @@
                 <div id="filterNote" class="alert alert-info m-2 py-2" style="display:none;">
                     Showing only <b id="filterName"></b>. <a href="#" id="clearFilter">Show all</a>
                 </div>
+                @if($period === 'month')
+                    <div class="alert alert-success m-2 py-2">
+                        Showing only the tickets issued in <b>{{ $monthName }}</b> ({{ $tickets->total() }}).
+                        <a href="{{ route('pnr.index', ['tab' => 'ticketed']) }}">Show all ticketed</a>
+                    </div>
+                @endif
 
                 @if($tickets->count() === 0)
                     <div class="pnr-empty">
@@ -148,6 +172,8 @@
                             Nothing found for “{{ $search }}”.
                         @elseif($tab === 'open')
                             🎉 No reserved PNRs waiting for ticketing. Add one with <b>Add PNR</b>.
+                        @elseif($period === 'month')
+                            No tickets issued in {{ $monthName }} yet.
                         @else
                             Nothing here yet.
                         @endif

@@ -105,9 +105,9 @@ Replaces the team's Google Sheet. Full details, file map and go-live steps are i
   Book). Statuses: `booked` = Reserved, `issue` = Ticketed, `reissue`, `cancel`, `expired`, `void`, `refunded`.
 - Both entry points (tracker pop-up, Cash Book create/edit form) have the same PNR fields and rules
   (`App\Services\Pnr\PnrRules`), so a booking added in either shows on both pages.
-- Alerts: `php artisan pnr:alerts` every 5 min (scheduler) → email + WhatsApp group (Green-API) at 🟠 24h, 🔴 6h,
-  🔴 last call 1h and ⛔ passed (hours editable). Dedupe/retry log in `pnr_alert_logs`. Settings in `app_settings`
-  (admins: PNR Tracker → Alert settings; the Green-API token is stored encrypted with APP_KEY).
+- Alerts: one check every minute (`App\Services\Pnr\AlertRunner`, run in-process by the scheduler, also `php artisan pnr:alerts`)
+  → WhatsApp group (Green-API) + email at 🟠 24h, 🔴 6h, 🔴 last call 1h and ⛔ passed (hours editable). Dedupe/retry log in
+  `pnr_alert_logs`. Settings in `app_settings` (admins: PNR Tracker → Alert settings; the Green-API token is stored encrypted with APP_KEY).
 - Daily travel-date reminders (added 2026-12-01, same `pnr:alerts` job, from 08:00 Madrid; `App\Services\Pnr\TravelReminderSender`):
   🧳 Reserved PNRs not ticketed yet are reminded to the team from 30 days before the travel date, then every 7 days;
   ✈️ bookings travelling today (ticketed + on hold, flagged) go to a separate **“Travelling today” WhatsApp group**.
@@ -116,7 +116,8 @@ Replaces the team's Google Sheet. Full details, file map and go-live steps are i
   in the main part. Card and bank payments (Add PNR, Add payment, Cash Book form) pick the account from
   `CardPayment::BANK_NAMES` (SANTANDER/BBVA/LACIAXA SANGU, BBVA/LACIAXA IMRO), saved as `daily_sale_ticket_payments.card_name`.
   `DailySaleTicketPayment` was missing `card_name` and `payment_stage` in `$fillable` (they were silently dropped) — fixed.
-- **Needs the server cron** (`schedule:run` every minute). Without it, no alerts or reminders are sent.
+- **Needs the server cron** (`schedule:run` every minute; Alert settings shows the command and ✅/⛔ status, and “Run the alert
+  check now”). Without it, alerts only go out from the backup check while someone uses the app (fix of 2026-12-09 in PNR_ALERTS_PLAN.md).
 - Local: `MAIL_MAILER=log`, so alert emails go to `storage/logs/laravel.log`. Running `pnr:alerts` locally with the
   WhatsApp token saved **posts real messages to the team group**.
 

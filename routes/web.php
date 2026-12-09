@@ -287,6 +287,7 @@ Route::middleware(['auth', 'access'])->group(function () {
             Route::post('/settings', [PnrSettingsController::class, 'update'])->name('settings.update');
             Route::post('/settings/whatsapp-groups', [PnrSettingsController::class, 'groups'])->name('settings.groups');
             Route::post('/settings/test', [PnrSettingsController::class, 'test'])->name('settings.test');
+            Route::post('/settings/run', [PnrSettingsController::class, 'run'])->name('settings.run');
         });
 
         Route::get('/{ticket}', [PnrTrackerController::class, 'show'])->where('ticket', '[0-9]+')->name('show');

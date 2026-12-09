@@ -12,18 +12,19 @@ use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Sends the TTL alerts (run every 5 minutes by `php artisan pnr:alerts`).
+ * Sends the TTL alerts (run every minute by App\Services\Pnr\AlertRunner: server cron, backup check or Run now).
  *
  * A Reserved PNR alerts once when it reaches each level (Due soon, Urgent, Last call) and once when its
  * TTL passes. Every send is recorded in pnr_alert_logs per PNR + level + TTL + channel, so:
  *  - an alert is never sent twice, even if the job runs late or twice;
  *  - changing the TTL starts the alerts again for the new time;
- *  - a failed send is retried on the next runs (up to MAX_ATTEMPTS).
- * All PNRs alerted in one run go out as ONE email and ONE WhatsApp message.
+ *  - a failed send is retried on the next checks, further apart each time, for as long as the PNR stays at
+ *    that level (PnrAlertLog::shouldSend, up to MAX_ATTEMPTS).
+ * All PNRs alerted in one run go out as ONE WhatsApp message and ONE email (WhatsApp first: it is what the team watches).
  */
 class PnrAlertSender
 {
-    public const MAX_ATTEMPTS = 3;
+    public const MAX_ATTEMPTS = PnrAlertLog::MAX_ATTEMPTS;
     /** "TTL passed" is only announced if it passed in the last 24 h (no flood of old bookings). */
     public const PASSED_WINDOW_HOURS = 24;
 
@@ -32,7 +33,7 @@ class PnrAlertSender
         $mode = AppSetting::get('pnr.alert_channels', 'both');
 
         return [
-            'both'     => ['email', 'whatsapp'],
+            'both'     => ['whatsapp', 'email'],
             'email'    => ['email'],
             'whatsapp' => ['whatsapp'],
         ][$mode] ?? [];
@@ -79,11 +80,10 @@ class PnrAlertSender
             if (!in_array($level, PnrTracker::ALERT_LEVELS, true)) {
                 continue;
             }
-            $result['alerts'][] = $ticket->pnr . ' → ' . $level;
+            $result['alerts'][] = $ticket->pnr . ' → ' . PnrTracker::LEVELS[$level]['label'];
 
             foreach ($channels as $channel) {
-                $log = $this->log($ticket, $level, $channel);
-                if ($log->status === 'sent' || $log->attempts >= self::MAX_ATTEMPTS) {
+                if (!$this->log($ticket, $level, $channel)->shouldSend($now)) {
                     continue;
                 }
                 $pending[$channel][$level][] = $ticket;
@@ -101,13 +101,13 @@ class PnrAlertSender
 
             try {
                 $this->send($channel, $byLevel, $now);
-                $this->mark($byLevel, $channel, 'sent', null);
+                $this->mark($byLevel, $channel, 'sent', null, $now);
                 $result['sent'][] = "$channel: $pnrs";
             } catch (NotConfiguredException $e) {
                 // Not set up yet: nothing is recorded, so the alert still goes out once it is configured.
                 $result['skipped'][] = "$channel: " . $e->getMessage();
             } catch (Throwable $e) {
-                $this->mark($byLevel, $channel, 'failed', $e->getMessage());
+                $this->mark($byLevel, $channel, 'failed', $e->getMessage(), $now);
                 $result['failed'][] = "$channel: " . $e->getMessage();
             }
         }
@@ -145,16 +145,11 @@ class PnrAlertSender
         ], ['status' => 'pending', 'attempts' => 0]);
     }
 
-    private function mark(array $byLevel, string $channel, string $status, ?string $error): void
+    private function mark(array $byLevel, string $channel, string $status, ?string $error, Carbon $now): void
     {
         foreach ($byLevel as $level => $tickets) {
             foreach ($tickets as $ticket) {
-                $log = $this->log($ticket, $level, $channel);
-                $log->attempts = $log->attempts + 1;
-                $log->status = $status;
-                $log->error = $error ? mb_substr($error, 0, 1000) : null;
-                $log->sent_at = $status === 'sent' ? Carbon::now() : $log->sent_at;
-                $log->save();
+                $this->log($ticket, $level, $channel)->recordAttempt($status, $error, $now);
             }
         }
     }

@@ -7,7 +7,9 @@
     .set-card .card-header { font-weight:700; }
     .set-help { color:#6b7280; font-size:12.5px; }
     .status-line { font-weight:600; }
-    .status-ok { color:#047857; } .status-warn { color:#b45309; }
+    .status-ok { color:#047857; } .status-warn { color:#b45309; } .status-bad { color:#b91c1c; }
+    .cron-line { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12.5px; }
+    #runResult { background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; padding:8px 12px; }
     .hours-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; }
     .group-select { display:none; }
 </style>
@@ -29,6 +31,47 @@
                 <b>Last failed alert</b> ({{ $lastFailure->channel }}, {{ $lastFailure->updated_at->timezone('Europe/Madrid')->format('d M H:i') }}): {{ $lastFailure->error }}
             </div>
         @endif
+
+        {{-- ===== Is the automatic alert check running? (App\Services\Pnr\AlertRunner) ===== --}}
+        @php
+            $when = function ($time) {
+                return $time ? $time->copy()->timezone('Europe/Madrid')->format('d M H:i') . ' (' . $time->diffForHumans() . ')' : null;
+            };
+        @endphp
+        <div class="card set-card {{ $runner['cron_ok'] ? '' : 'border-danger' }}" id="alertCheck">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center" style="gap:8px;">
+                <span>Automatic alert check</span>
+                @if($runner['cron_ok'])
+                    <span class="status-line status-ok">✅ Running every minute · last check {{ $when($runner['last_cron']) }}</span>
+                @else
+                    <span class="status-line status-bad">⛔ The server cron job is not running</span>
+                @endif
+            </div>
+            <div class="card-body">
+                @unless($runner['cron_ok'])
+                    <p class="mb-2">
+                        The server has not run the alert check @if($runner['last_cron'])since <b>{{ $when($runner['last_cron']) }}</b>.@else yet.@endif
+                        Until it does, alerts are only checked while someone has the app open, so at night a time limit can pass without any alert.
+                        @if($runner['last_run'] && $runner['last_trigger'] !== \App\Services\Pnr\AlertRunner::CRON)
+                            Last check: {{ $when($runner['last_run']) }}, by {{ \App\Services\Pnr\AlertRunner::TRIGGERS[$runner['last_trigger']] ?? $runner['last_trigger'] }}.
+                        @endif
+                    </p>
+                    <p class="mb-1"><b>To fix it:</b> cPanel → <b>Cron Jobs</b> → Add New Cron Job → Common Settings: <b>Once Per Minute (* * * * *)</b>, and this Command:</p>
+                    <div class="input-group input-group-sm mb-1">
+                        <input type="text" class="form-control cron-line" id="cronLine" value="{{ $cronCommand }}" readonly>
+                        <div class="input-group-append">
+                            <button type="button" class="btn btn-outline-secondary" id="btnCopyCron"><i class="fa fa-copy"></i> Copy</button>
+                        </div>
+                    </div>
+                    <div class="set-help mb-3">Save it, wait 2 minutes and reload this page: it should say ✅ Running. If it doesn't, ask the hosting provider for the command-line path of PHP 8.1 and use it instead of the PHP path above.</div>
+                @endunless
+                <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap:8px;">
+                    <span class="set-help">Checks the PNRs now and sends whatever alert or reminder is due. Nothing that was already sent goes out twice.</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnRunNow"><i class="fa fa-play"></i> Run the alert check now</button>
+                </div>
+                <div id="runResult" class="mt-2 small" style="display:none;"></div>
+            </div>
+        </div>
 
         <form method="POST" action="{{ route('pnr.settings.update') }}" id="settingsForm" autocomplete="off">
             @csrf
@@ -236,6 +279,23 @@ $(function () {
         $(GROUP_FIELDS[key][0]).val(this.value);
         $(GROUP_FIELDS[key][1]).val(name);
         $('.group-current[data-for="' + key + '"]').html(this.value ? 'Selected: <b></b> (not saved yet)' : 'No group selected.').find('b').text(name);
+    });
+
+    $('#btnRunNow').on('click', function () {
+        var $btn = $(this).prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Checking…');
+        $.post(@json(route('pnr.settings.run')))
+            .done(function (r) {
+                r.ok ? toastr.success(r.message) : toastr.error(r.message);
+                var $box = $('#runResult').empty().show();
+                (r.lines || [r.message]).forEach(function (line) { $box.append($('<div>').text(line)); });
+            })
+            .fail(function () { toastr.error('The alert check could not run. Please try again.'); })
+            .always(function () { $btn.prop('disabled', false).html('<i class="fa fa-play"></i> Run the alert check now'); });
+    });
+    $('#btnCopyCron').on('click', function () {
+        var input = document.getElementById('cronLine');
+        input.select();
+        try { document.execCommand('copy'); toastr.success('Cron command copied.'); } catch (e) { toastr.info('Select the command and copy it.'); }
     });
 
     $('.btn-test').on('click', function () {

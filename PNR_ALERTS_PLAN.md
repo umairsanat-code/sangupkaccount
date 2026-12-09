@@ -131,7 +131,8 @@ Tests:
 - Manual: locally, a test PNR with a TTL 70 minutes away, then watch 🔴 Last call fire.
 
 ## 7. Production checklist
-- cPanel cron every minute running `php artisan schedule:run`. The alerts depend on it.
+- cPanel cron every minute running `php artisan schedule:run`. The alerts depend on it (Alert settings shows the exact
+  line and whether it runs; see "Alerts not arriving" at the end).
 - Run only the new migrations, after the migrations-table fix.
 - Fill in Settings: team emails and the Green-API credentials (from console.green-api.com or the sheet's Apps
   Script), then click **Send test**.
@@ -158,7 +159,7 @@ Tests:
 | WhatsApp | `app/Services/GreenApiService.php` (Green-API; the token is never logged) |
 | Screens | `PnrTrackerController` + `resources/views/admin/pnr/index.blade.php` (all users: admins see every PNR, staff only the ones they added, via `DailySaleTicket::visibleTo()`); `PnrSettingsController` + `settings.blade.php` (admins) |
 | Badge | `app/Http/View/Composers/PnrAttentionComposer.php`: ⏰ in the header and a red count on the sidebar item (staff: their own PNRs only) |
-| Commands | `pnr:alerts` (scheduled every 5 min in `app/Console/Kernel.php`), `pnr:import-sheet` |
+| Commands | `pnr:alerts` (the scheduler runs the same check every minute in `app/Console/Kernel.php`, see the 2026-12-09 fix below), `pnr:import-sheet` |
 | Removed | The every-minute closure in `Kernel.php` and `app/Mail/TimeLimitReminder.php` + its view (replaced) |
 | Cash Book form | Create/edit forms have the same PNR-tracking fields (booking status, airline, route, travel date, pax, phone; `_pnr_tracking_fields.blade.php`) and a System dropdown. A Cash Book booking is the same row in the PNR Tracker. Shared PNR rules/lists: `app/Services/Pnr/PnrRules.php` |
 | Cash Book fixes | No more `+2h` on time limits in the lists **and in the edit form**, which used to move the time limit 2h later on every save; `reissue` status works; ticket numbers are text; adding a ticket number marks the booking Ticketed; the booking date is Madrid's date (it was the UTC date) |
@@ -175,9 +176,10 @@ Run the tests one folder at a time (PHPUnit 9 takes one path):
 3. Run `php artisan migrate --force` (6 migrations: 2 old ones as no-ops, PNR tracking, alert settings, roles), then
    `php artisan optimize:clear`. **Without a terminal:** run `database/sql/2026-12-01_production_update.sql` in
    phpMyAdmin instead (same result, safe to run again), then sign in as the SuperAdmin and open `/config-clear` once.
-4. **Cron** (cPanel → Cron Jobs, every minute):
-   `* * * * * cd /home/<user>/<app folder> && /usr/local/bin/php artisan schedule:run >/dev/null 2>&1`
-   (with MultiPHP the binary may be `/opt/cpanel/ea-php81/root/usr/bin/php`).
+4. **Cron** (cPanel → Cron Jobs → Common Settings “Once Per Minute”). **PNR Tracker → Alert settings → Automatic alert
+   check** shows the exact command for the server, with a Copy button, e.g.
+   `cd /home/<user>/<app folder> && /opt/cpanel/ea-php81/root/usr/bin/php artisan schedule:run >/dev/null 2>&1`
+   (or `/usr/local/bin/php`). Two minutes later that card must say **✅ Running every minute**.
 5. Check that `APP_URL` (used for the links in alerts) and the `MAIL_*` SMTP settings are right in the production env file.
 6. **PNR Tracker → Alert settings:**
    - paste the Green-API **API token**;
@@ -188,3 +190,38 @@ Run the tests one folder at a time (PHPUnit 9 takes one path):
    `php artisan pnr:import-sheet "<sheet link>" --dry-run`, then the same command without `--dry-run`. Without SSH or Terminal, type the few open PNRs in by hand.
 8. **Turn off the Google Sheet's hourly trigger** (Extensions → Apps Script → Triggers → delete), otherwise alerts are sent twice.
 9. In the tracker, clean up old bookings still marked Reserved (they show as ⛔ TTL passed): mark them Ticketed, Expired or Cancelled.
+
+---
+
+## Fix 2026-12-09: automatic alerts not arriving, "Ticketed this month" card
+
+**Reported:** the WhatsApp test message arrived, but no automatic alert did; the "✅ Ticketed this month" card did nothing when tapped.
+
+**Why the alerts didn't arrive.** The alert code only ran when the server's cron job started `schedule:run`, which then
+started `php artisan pnr:alerts` as a second PHP process. If the cron job is missing, or that second process can't start
+(on shared cPanel hosting `proc_open` is often switched off, or the sub-process picks another PHP), nothing ran and nothing
+said so: the output went to `/dev/null`. The "Send test" button worked because it sends from the page itself. A failed
+WhatsApp send was also given up after 3 tries (15 minutes).
+
+**What changed**
+| Change | Where |
+|---|---|
+| One alert check (time-limit alerts + travel reminders), one at a time (cache lock, so two triggers never double-send); records when it ran and what started it (`app_settings`: `pnr.alerts_last_run`, `pnr.alerts_last_cron`, `pnr.alerts_last_trigger`) | `app/Services/Pnr/AlertRunner.php` |
+| The scheduler runs it **every minute, inside its own PHP process** (`$schedule->call`), no second process | `app/Console/Kernel.php` |
+| **Backup check:** after a page is served to a signed-in user, if no check ran for 3 minutes the app runs one (after the response is sent; at most one look a minute). So alerts still go out during office hours even if the cron stops. Off in tests and on the local `php -S` server; `PNR_ALERTS_BACKUP_CHECK=false/true` overrides | `app/Http/Middleware/RunPnrAlertsWhenDue.php` (web group), `config/pnr.php` |
+| **Alert settings → Automatic alert check:** ✅ running / ⛔ not running, the exact cron command for this server with Copy, and **Run the alert check now** (sends whatever is due and lists what happened). Admins also get a red warning on the PNR Tracker while the cron isn't running | `PnrSettingsController@run`, `settings.blade.php`, `index.blade.php` |
+| Failed sends are retried 1, 2, 4, 8, then every 15 minutes (30 attempts, about 7 hours) while the PNR stays at that level; WhatsApp is sent before email | `PnrAlertLog::shouldSend()`, `PnrAlertSender`, `TravelReminderSender` |
+| "✅ Ticketed this month" opens the Ticketed tab with only this month's tickets (`?tab=ticketed&period=month`); bookings issued before the "ticketed on" date existed count by their booking date, in the number and in the list | `PnrTrackerController@index`, `DailySaleTicket::scopeTicketedSince()` |
+
+No database change. Tests: `tests/Feature/Pnr/AlertRunnerTest.php`, `TicketedThisMonthTest.php`, retry tests in `PnrAlertSenderTest.php`.
+
+### Alerts not arriving: checklist
+1. **Alert settings → Automatic alert check.** ⛔ “not running” = the cron job is missing or failing: add the command shown
+   there in cPanel → Cron Jobs (Once Per Minute). Still ⛔ after 2 minutes: the PHP path is wrong for this server; ask the
+   host for the command-line PHP 8.1 path.
+2. Click **Run the alert check now**. It lists the PNRs at an alert level and what was sent, skipped (not set up) or failed
+   (with Green-API's error). “Nothing new to send” = the alerts due so far have already gone out.
+3. Alerts only go for **Reserved** PNRs at 24 h / 6 h / 1 h before the time limit and when it passes (Alert settings hours);
+   ticketed or cancelled PNRs never alert, and a PNR whose time limit is further away has nothing to send yet.
+4. The yellow “Last failed alert” box on Alert settings shows Green-API's last error (e.g. the phone is logged out).
+

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
 use App\Models\PnrAlertLog;
 use App\Services\GreenApiService;
+use App\Services\Pnr\AlertRunner;
 use App\Services\Pnr\PnrAlertSender;
 use App\Services\Pnr\TravelReminderSender;
 use Carbon\Carbon;
@@ -17,6 +18,7 @@ use Throwable;
 /**
  * PNR alert settings (admins): when time-limit alerts and the daily travel-date reminders go out,
  * to which emails, and the WhatsApp groups (Green-API): the alerts group and the "travelling today" group.
+ * Also shows whether the automatic alert check is running (server cron) and can run it at once.
  */
 class PnrSettingsController extends Controller
 {
@@ -49,6 +51,26 @@ class PnrSettingsController extends Controller
                 'today'    => PnrAlertLog::where('channel', TravelReminderSender::TODAY_CHANNEL)->where('status', 'sent')->max('sent_at'),
             ],
             'lastFailure'  => PnrAlertLog::where('status', 'failed')->latest('updated_at')->first(),
+            'runner'       => AlertRunner::status(),
+            'cronCommand'  => 'cd ' . base_path() . ' && ' . self::cliPhp() . ' artisan schedule:run >/dev/null 2>&1',
+        ]);
+    }
+
+    /** "Run the alert check now": the same check the server cron runs every minute; sends whatever is due now. */
+    public function run()
+    {
+        @set_time_limit(180);
+        $result = app(AlertRunner::class)->run(AlertRunner::MANUAL);
+        if ($result === null) {
+            return response()->json(['ok' => false, 'message' => 'An alert check is running right now. Try again in a minute.']);
+        }
+
+        $failed = $result['time_limits']['failed'] || $result['travel']['failed'];
+
+        return response()->json([
+            'ok'      => !$failed,
+            'message' => $failed ? 'The check ran, but some alerts could not be sent (they are retried automatically).' : 'Alert check done.',
+            'lines'   => AlertRunner::summary($result),
         ]);
     }
 
@@ -172,6 +194,23 @@ class PnrSettingsController extends Controller
         } catch (Throwable $e) {
             return response()->json(['ok' => false, 'message' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Command-line PHP for the cron job. On cPanel the web server runs e.g. /opt/cpanel/ea-php81/root/usr/sbin/php-fpm;
+     * the matching command-line PHP is /opt/cpanel/ea-php81/root/usr/bin/php.
+     */
+    private static function cliPhp(): string
+    {
+        $binary = (string) PHP_BINARY;
+        if (preg_match('#^(/opt/cpanel/ea-php\d+)/#', $binary, $m)) {
+            return $m[1] . '/root/usr/bin/php';
+        }
+        if (preg_match('#^(/opt/alt/php\d+)/#', $binary, $m)) { // CloudLinux PHP selector
+            return $m[1] . '/usr/bin/php';
+        }
+
+        return '/usr/local/bin/php';
     }
 
     private function serviceFromForm(Request $request): GreenApiService
