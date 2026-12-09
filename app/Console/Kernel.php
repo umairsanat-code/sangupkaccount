@@ -27,7 +27,7 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // PNR time-limit alerts + daily travel-date reminders by WhatsApp and email (App\Services\Pnr\AlertRunner).
+        // PNR time-limit alerts + daily reminders by WhatsApp and email (App\Services\Pnr\AlertRunner).
         // Every minute, inside this same PHP process: no second `php artisan` process is started, because on shared
         // cPanel hosting that fails silently (proc_open switched off, or a different PHP binary for sub-processes).
         // Nothing is sent twice (pnr_alert_logs) and only one check runs at a time (the runner's lock).

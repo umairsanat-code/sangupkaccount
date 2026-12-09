@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * One row per PNR + alert level + day/time + channel, so nothing is sent twice:
  *  - time-limit alerts (App\Services\Pnr\PnrAlertSender): level due / urgent / last_call / passed, ttl_at = the time limit (UTC);
- *  - travel-date reminders (App\Services\Pnr\TravelReminderSender): level travel_hold / travel_today,
+ *  - daily reminders (App\Services\Pnr\TravelReminderSender): level ttl_passed / travel_hold / travel_today,
  *    ttl_at = the day of the reminder (Madrid date, 00:00).
  * channel: email, whatsapp (alerts group) or whatsapp_today ("travelling today" group).
  * updated_at = the time of the last attempt (used to space out the retries).

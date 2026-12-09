@@ -7,14 +7,14 @@ use Illuminate\Console\Command;
 
 /**
  * One PNR alert check by hand or from a cron job: time-limit alerts as soon as they are due, plus the once-a-day
- * travel-date reminders (on-hold PNRs travelling soon, passengers travelling today). The scheduler
+ * reminders (TTL passed but not ticketed, on-hold PNRs travelling soon, passengers travelling today). The scheduler
  * (app/Console/Kernel.php) runs the same check every minute; see App\Services\Pnr\AlertRunner.
  */
 class SendPnrAlerts extends Command
 {
     protected $signature = 'pnr:alerts {--dry-run : Show what would be sent without sending anything}';
 
-    protected $description = 'Send PNR time-limit alerts and the daily travel-date reminders by WhatsApp and email';
+    protected $description = 'Send PNR time-limit alerts and the daily reminders by WhatsApp and email';
 
     public function handle(AlertRunner $runner): int
     {

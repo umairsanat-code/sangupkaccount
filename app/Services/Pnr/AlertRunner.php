@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * One PNR alert check: the time-limit alerts (PnrAlertSender) and the daily travel-date reminders
- * (TravelReminderSender). It is started by:
+ * One PNR alert check: the time-limit alerts (PnrAlertSender) and the daily reminders: TTL passed but not
+ * ticketed, travel date coming up, travelling today (TravelReminderSender). It is started by:
  *  - the server cron, every minute: `schedule:run` (app/Console/Kernel.php, inside the same PHP process) or
  *    `php artisan pnr:alerts`;
  *  - the app itself as a backup, right after a page is served to a signed-in user, when no check has run for a few
@@ -86,7 +86,7 @@ class AlertRunner
                 }, ['checked' => 0, 'alerts' => []]),
                 'travel' => $this->part('travel-date reminders', function () use ($dryRun, $now) {
                     return $this->travel->run($dryRun, $now);
-                }, ['note' => 'could not run', 'hold' => 0, 'today' => 0]),
+                }, ['note' => 'could not run', 'passed' => 0, 'hold' => 0, 'today' => 0]),
             ];
 
             if (!$dryRun) {

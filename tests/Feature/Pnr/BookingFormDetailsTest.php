@@ -141,12 +141,14 @@ class BookingFormDetailsTest extends TestCase
     public function test_admin_saves_the_travel_reminder_settings(): void
     {
         $this->actingAs($this->admin)->get(route('pnr.settings'))->assertOk()
-            ->assertSee('Travel-date reminders')->assertSee('“Travelling today” group', false);
+            ->assertSee('Travel-date reminders')->assertSee('“Travelling today” group', false)
+            ->assertSee('time limit has passed', false)->assertSee('name="passed_every"', false)->assertSee('name="passed_daily_days"', false);
 
         $this->actingAs($this->admin)->post(route('pnr.settings.update'), [
             'hours_upcoming' => 48, 'hours_due' => 24, 'hours_urgent' => 6, 'hours_last_call' => 1,
             'alert_channels' => 'both', 'alert_emails' => 'team@example.com', 'booking_systems' => "NDC TK\nAmadeus",
             'daily_time' => '07:30', 'travel_hold_days' => 21, 'travel_hold_every' => 5, 'travel_today' => '0',
+            'passed_reminders' => '0', 'passed_every' => 5, 'passed_daily_days' => 3,
             'whatsapp_instance' => '710700000000', 'whatsapp_api_url' => 'https://7107.api.greenapi.com',
             'whatsapp_group_id' => '120363000000000001@g.us', 'whatsapp_group_name' => 'Team alerts',
             'whatsapp_today_group_id' => '120363000000000002@g.us', 'whatsapp_today_group_name' => 'Travelling today',
@@ -159,5 +161,19 @@ class BookingFormDetailsTest extends TestCase
         $this->assertSame('0', AppSetting::get('pnr.travel_today'));
         $this->assertSame('120363000000000002@g.us', AppSetting::get('pnr.whatsapp_today_group_id'));
         $this->assertSame('Travelling today', AppSetting::get('pnr.whatsapp_today_group_name'));
+        $this->assertSame('0', AppSetting::get('pnr.passed_reminders'));
+        $this->assertSame('5', AppSetting::get('pnr.passed_every'));
+        $this->assertSame('3', AppSetting::get('pnr.passed_daily_days'));
+
+        // a form without the "TTL passed" fields (a page opened before an update) leaves them as they are
+        AppSetting::set('pnr.passed_reminders', '1');
+        $this->actingAs($this->admin)->post(route('pnr.settings.update'), [
+            'hours_upcoming' => 48, 'hours_due' => 24, 'hours_urgent' => 6, 'hours_last_call' => 1,
+            'alert_channels' => 'both', 'daily_time' => '07:30', 'travel_hold_days' => 21, 'travel_hold_every' => 5,
+        ])->assertRedirect(route('pnr.settings'));
+        AppSetting::flushCache();
+        $this->assertSame('1', AppSetting::get('pnr.passed_reminders'));
+        $this->assertSame('5', AppSetting::get('pnr.passed_every'));
+        $this->assertSame('3', AppSetting::get('pnr.passed_daily_days'));
     }
 }

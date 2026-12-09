@@ -108,10 +108,12 @@ Replaces the team's Google Sheet. Full details, file map and go-live steps are i
 - Alerts: one check every minute (`App\Services\Pnr\AlertRunner`, run in-process by the scheduler, also `php artisan pnr:alerts`)
   → WhatsApp group (Green-API) + email at 🟠 24h, 🔴 6h, 🔴 last call 1h and ⛔ passed (hours editable). Dedupe/retry log in
   `pnr_alert_logs`. Settings in `app_settings` (admins: PNR Tracker → Alert settings; the Green-API token is stored encrypted with APP_KEY).
-- Daily travel-date reminders (added 2026-12-01, same `pnr:alerts` job, from 08:00 Madrid; `App\Services\Pnr\TravelReminderSender`):
-  🧳 Reserved PNRs not ticketed yet are reminded to the team from 30 days before the travel date, then every 7 days;
+- Daily reminders (same alert check, from 08:00 Madrid; `App\Services\Pnr\TravelReminderSender`):
+  🔔 (2026-12-09) Reserved PNRs whose time limit has passed: from the next morning every 7 days, every day in the last
+  7 days before travel, until ticketed, given a new time limit or closed (also without a travel date);
+  🧳 (2026-12-01) Reserved PNRs whose time limit hasn't passed: from 30 days before the travel date, then every 7 days;
   ✈️ bookings travelling today (ticketed + on hold, flagged) go to a separate **“Travelling today” WhatsApp group**.
-  Days, time, on/off and that group are in Alert settings. Bookings without a travel date get no travel reminders.
+  Days, time, on/off and that group are in Alert settings.
 - Add PNR has the **issue price** for every user (was admin-only “Net cost”) and the booking system / route / travel date
   in the main part. Card and bank payments (Add PNR, Add payment, Cash Book form) pick the account from
   `CardPayment::BANK_NAMES` (SANTANDER/BBVA/LACIAXA SANGU, BBVA/LACIAXA IMRO), saved as `daily_sale_ticket_payments.card_name`.

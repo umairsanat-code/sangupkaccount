@@ -122,7 +122,8 @@ class TravelReminderSenderTest extends TestCase
 
     public function test_on_hold_reminder_repeats_weekly_until_ticketed(): void
     {
-        $ticket = $this->booking('WEEKLY', '2026-12-28');
+        // time limit still ahead all along (once it passes, the "TTL passed" reminders take over: TtlPassedReminderTest)
+        $ticket = $this->booking('WEEKLY', '2026-12-28', 'booked', ['time_limit' => $this->madrid('2026-12-20 17:00')]);
         $sentOn = function () {
             return count(array_filter($this->messagesTo(self::ALERTS_GROUP), function ($m) {
                 return strpos($m, 'WEEKLY') !== false;

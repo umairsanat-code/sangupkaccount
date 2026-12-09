@@ -21,7 +21,7 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
                 <h4 class="mb-0 font-weight-bold">⚙️ PNR alert settings</h4>
-                <div class="set-help">When time-limit alerts and travel-date reminders go out, and who receives them. Only admins see this page.</div>
+                <div class="set-help">When time-limit alerts and the daily reminders go out, and who receives them. Only admins see this page.</div>
             </div>
             <a href="{{ route('pnr.index') }}" class="btn btn-outline-secondary"><i class="fa fa-arrow-left"></i> PNR Tracker</a>
         </div>
@@ -101,7 +101,7 @@
                     <div class="set-help mt-2">Each Reserved PNR gets one alert at Due soon, Urgent and Last call, and one when its time limit passes. Ticketed or cancelled PNRs are never alerted.</div>
 
                     <div class="form-group mt-3 mb-0">
-                        <label class="d-block">Send alerts by <small class="text-muted">(also used for the on-hold travel reminders)</small></label>
+                        <label class="d-block">Send alerts by <small class="text-muted">(also used for the 🔔 TTL-passed and 🧳 on-hold reminders)</small></label>
                         @foreach(['both' => 'WhatsApp + Email', 'whatsapp' => 'WhatsApp only', 'email' => 'Email only', 'off' => 'Off'] as $value => $label)
                             <div class="custom-control custom-radio custom-control-inline">
                                 <input type="radio" id="ch_{{ $value }}" name="alert_channels" value="{{ $value }}" class="custom-control-input" {{ old('alert_channels', $channels) === $value ? 'checked' : '' }}>
@@ -115,7 +115,7 @@
             {{-- ===== Travel date ===== --}}
             <div class="card set-card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span>2. Travel-date reminders <small class="text-muted font-weight-normal">(once a day)</small></span>
+                    <span>2. Travel-date reminders <small class="text-muted font-weight-normal">(once a day · also for a passed TTL)</small></span>
                     @if($lastSent['today'])<span class="set-help">Last “travelling today” list: {{ \Carbon\Carbon::parse($lastSent['today'])->timezone('Europe/Madrid')->format('d M H:i') }}</span>@endif
                 </div>
                 <div class="card-body">
@@ -133,9 +133,28 @@
                             <input type="time" name="daily_time" value="{{ old('daily_time', $daily['time']) }}" class="form-control" required>
                         </div>
                     </div>
-                    <div class="set-help mt-2">A Reserved PNR that is still not ticketed is reminded when its travel date is this close, then again every few days until it is ticketed. These go to the team emails and the alerts WhatsApp group. Bookings without a travel date get no travel reminders.</div>
+                    <div class="set-help mt-2">A Reserved PNR that is still not ticketed is reminded when its travel date is this close, then again every few days until it is ticketed. These go to the team emails and the alerts WhatsApp group. Bookings without a travel date get no 🧳 reminders; once the time limit has passed, a PNR gets the 🔔 reminders below instead.</div>
 
-                    <div class="custom-control custom-checkbox mt-3">
+                    <hr class="my-3">
+                    <div class="custom-control custom-checkbox">
+                        <input type="hidden" name="passed_reminders" value="0">
+                        <input type="checkbox" class="custom-control-input" id="passed_reminders" name="passed_reminders" value="1" {{ old('passed_reminders', $daily['passed'] ? '1' : '0') === '1' ? 'checked' : '' }}>
+                        <label class="custom-control-label" for="passed_reminders">🔔 Keep reminding about PNRs whose <b>time limit has passed</b> and that are still not ticketed</label>
+                    </div>
+                    <div class="hours-grid mt-2">
+                        <div class="form-group mb-0">
+                            <label>🔔 TTL passed: remind every — days</label>
+                            <input type="number" step="1" min="1" max="90" name="passed_every" value="{{ old('passed_every', $daily['passed_every']) }}" class="form-control" required>
+                        </div>
+                        <div class="form-group mb-0">
+                            <label>🔔 …and every day when travel is within — days</label>
+                            <input type="number" step="1" min="0" max="90" name="passed_daily_days" value="{{ old('passed_daily_days', $daily['passed_daily']) }}" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="set-help mt-2">Starts the day after the time limit passes (the ⛔ TTL passed alert goes out when it passes) and goes to the team emails and the alerts WhatsApp group, up to the travel date. Stops as soon as the PNR is ticketed, gets a new time limit (e.g. rebooked with a new PNR) or is marked Expired / Cancelled. PNRs without a travel date are reminded every few days too.</div>
+                    <hr class="my-3">
+
+                    <div class="custom-control custom-checkbox">
                         <input type="hidden" name="travel_today" value="0">
                         <input type="checkbox" class="custom-control-input" id="travel_today" name="travel_today" value="1" {{ old('travel_today', $daily['today'] ? '1' : '0') === '1' ? 'checked' : '' }}>
                         <label class="custom-control-label" for="travel_today">✈️ Every morning, post the passengers travelling with us that day in the <b>“Travelling today”</b> WhatsApp group (choose it in 4)</label>
@@ -155,7 +174,7 @@
                 <div class="card-body">
                     <textarea name="alert_emails" rows="4" class="form-control" placeholder="one email per line">{{ old('alert_emails', $emails) }}</textarea>
                     <div class="d-flex justify-content-between align-items-center mt-2">
-                        <span class="set-help">One email per line. Everyone here gets every time-limit alert and on-hold travel reminder.</span>
+                        <span class="set-help">One email per line. Everyone here gets every time-limit alert and the 🔔 TTL-passed and 🧳 on-hold reminders.</span>
                         <button type="button" class="btn btn-sm btn-outline-primary btn-test" data-channel="email"><i class="fa fa-paper-plane"></i> Send test email</button>
                     </div>
                 </div>

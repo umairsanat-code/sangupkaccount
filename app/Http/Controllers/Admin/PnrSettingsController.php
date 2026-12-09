@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * PNR alert settings (admins): when time-limit alerts and the daily travel-date reminders go out,
+ * PNR alert settings (admins): when time-limit alerts and the daily reminders (TTL passed, travel date) go out,
  * to which emails, and the WhatsApp groups (Green-API): the alerts group and the "travelling today" group.
  * Also shows whether the automatic alert check is running (server cron) and can run it at once.
  */
@@ -86,6 +86,9 @@ class PnrSettingsController extends Controller
             'travel_hold_days'  => 'required|integer|min:0|max:365',
             'travel_hold_every' => 'required|integer|min:1|max:90',
             'travel_today'      => 'nullable|boolean',
+            'passed_reminders'  => 'nullable|boolean',
+            'passed_every'      => 'nullable|integer|min:1|max:90',
+            'passed_daily_days' => 'nullable|integer|min:0|max:90',
             'alert_emails'    => 'nullable|string|max:2000',
             'booking_systems' => 'nullable|string|max:2000',
             'whatsapp_instance' => 'nullable|string|max:30',
@@ -120,6 +123,16 @@ class PnrSettingsController extends Controller
         AppSetting::set('pnr.travel_hold_days', (int) $data['travel_hold_days']);
         AppSetting::set('pnr.travel_hold_every', (int) $data['travel_hold_every']);
         AppSetting::set('pnr.travel_today', $request->boolean('travel_today') ? '1' : '0');
+        // 🔔 TTL passed reminders: left as they are when the form didn't send them (a page opened before an update),
+        // so they are never switched off by accident
+        if ($request->has('passed_reminders')) {
+            AppSetting::set('pnr.passed_reminders', $request->boolean('passed_reminders') ? '1' : '0');
+        }
+        foreach (['passed_every' => 'pnr.passed_every', 'passed_daily_days' => 'pnr.passed_daily_days'] as $field => $key) {
+            if (isset($data[$field])) {
+                AppSetting::set($key, (int) $data[$field]);
+            }
+        }
         AppSetting::set('pnr.alert_emails', implode("\n", array_unique($emails)));
         AppSetting::set('pnr.booking_systems', trim(preg_replace("/\r\n?/", "\n", (string) ($data['booking_systems'] ?? ''))));
         AppSetting::set('pnr.whatsapp_instance', preg_replace('/\D/', '', (string) ($data['whatsapp_instance'] ?? '')));

@@ -225,3 +225,30 @@ No database change. Tests: `tests/Feature/Pnr/AlertRunnerTest.php`, `TicketedThi
    ticketed or cancelled PNRs never alert, and a PNR whose time limit is further away has nothing to send yet.
 4. The yellow “Last failed alert” box on Alert settings shows Green-API's last error (e.g. the phone is logged out).
 
+---
+
+## Added 2026-12-09: reminders while the time limit has passed
+
+**Asked for:** a friendly reminder for Reserved PNRs whose time limit (TTL) has passed but whose travel date is still
+ahead (often a month or more), repeated every week, then every day in the last week before travel, until the PNR is
+ticketed or rebooked with a new PNR.
+
+**How it works** (`TravelReminderSender::ttlPassed()`, part of the daily reminders, from the daily time, 08:00 Madrid):
+- Which PNRs: status Reserved, time limit passed **before today**, travel date today or later, or no travel date.
+- When: from the morning after the time limit passed (the ⛔ TTL passed alert goes out when it passes), then every 7 days;
+  **every day** once the travel date is within 7 days, up to and including the travel day. No travel date: every 7 days.
+- Stops as soon as the PNR is ticketed or reissued, its time limit is changed to a later time (rebooked: edit the booking
+  with the new PNR and time limit; if that one passes too, the reminders start again the next morning), it is marked
+  Expired / Cancelled / Void / Refunded, or the travel date has gone.
+- One message a day to the alerts WhatsApp group and the team emails (same channels as the alerts), in three groups:
+  travel within 7 days (every day), travel later (every week), no travel date. Text: `TravelReminderMessage::ttlPassed()`;
+  email: `App\Mail\PnrPassedReminder` + `emails/pnr_passed_reminder.blade.php`.
+- The 🧳 on-hold reminder now leaves out PNRs whose time limit has passed (they get these instead), unless these are switched off.
+- Settings (Alert settings → 2): on/off `pnr.passed_reminders` (default on), every `pnr.passed_every` days (7), every day
+  within `pnr.passed_daily_days` days of travel (7). A settings form sent without these fields leaves them as they are.
+- Logged in `pnr_alert_logs` (level `ttl_passed`, `ttl_at` = the day); the weekly count starts again when the time limit
+  changes. Failed sends are retried like the alerts.
+
+**After deploying:** the first run after 08:00 lists every Reserved PNR whose time limit has passed and whose travel date
+hasn't gone, old ones without a travel date included. Mark the finished ones Ticketed / Expired / Cancelled and they drop off.
+No database change. Tests: `tests/Feature/Pnr/TtlPassedReminderTest.php`.
