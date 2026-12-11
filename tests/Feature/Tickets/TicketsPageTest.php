@@ -142,7 +142,7 @@ class TicketsPageTest extends TestCase
         $this->assertEquals([2, 600], [$week2->allAgents()->tickets, $week2->allAgents()->issue]);
     }
 
-    public function test_tickets_without_an_agent_have_their_own_button(): void
+    public function test_tickets_without_an_agent_have_their_own_choice(): void
     {
         $this->ticket($this->ali, '2031-03-10', 400, 450);
         $none = $this->makeTicket([
@@ -161,6 +161,8 @@ class TicketsPageTest extends TestCase
 
         $this->actingAs($this->admin)->get('/tickets?agent=0&period=w2&month=2031-03')->assertOk()
             ->assertSee('No agent · 8–15 Mar 2031', false)
+            ->assertSee('<option value="0" selected', false)
+            ->assertSee('No agent — 1 ticket, €50.00 owed', false)
             ->assertSee($none->ticket_number);
     }
 
@@ -211,14 +213,20 @@ class TicketsPageTest extends TestCase
             ->assertSee('Last 7 days (14 Mar – 20 Mar 2031)', false);
     }
 
-    public function test_the_page_shows_both_prices_the_totals_and_the_agent_buttons(): void
+    public function test_the_page_shows_both_prices_the_totals_and_the_agent_picker(): void
     {
         $a1 = $this->ticket($this->ali, '2031-03-02', 500, 600);
         $a3 = $this->ticket($this->ali, '2031-03-18', 300, 280);
         $this->ticket($this->bilal, '2031-03-09', 200, 260);
 
         $page = $this->actingAs($this->admin)->get('/tickets?period=month&month=2031-03&agent=' . $this->ali->id)->assertOk();
-        $page->assertSee('Agent Ali Test')->assertSee('Agent Bilal Test')
+        // the agent dropdown: every agent with its tickets and what we owe in the period, the chosen one selected
+        $page->assertSee('<select id="tkAgent"', false)
+            ->assertSee('<option value="' . $this->ali->id . '" selected', false)
+            ->assertSee('All agents — 3 tickets, €1,000.00 owed', false)
+            ->assertSee('Agent Ali Test — 2 tickets, €800.00 owed', false)
+            ->assertSee('Agent Bilal Test — 1 ticket, €200.00 owed', false)
+            ->assertDontSee('class="tk-chip active">Agent', false)
             ->assertSee('Agent Ali Test · March 2031', false)
             ->assertSeeInOrder(['18 Mar 2031', $a3->ticket_number, '€300.00', '€280.00', '−€20.00', '02 Mar 2031', $a1->ticket_number, '€500.00', '€600.00', '€100.00'], false)
             ->assertSeeInOrder(['tkFootCount', '2 tickets', '€800.00', '€880.00', '€80.00'], false)

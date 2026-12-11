@@ -38,11 +38,8 @@
     .tk-chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid #d1d5db; background:#fff; color:#374151; font-size:13px; font-weight:600; line-height:1.3; }
     .tk-chip:hover, .tk-chip:focus { background:#f3f4f6; color:#111827; text-decoration:none; }
     .tk-chip.active, .tk-chip.active:hover { background:#1d4ed8; border-color:#1d4ed8; color:#fff; }
-    .tk-chip .tk-count { font-size:11px; font-weight:700; background:#eef2ff; color:#3730a3; border-radius:999px; padding:0 7px; }
-    .tk-chip .tk-owed { font-size:11.5px; font-weight:500; color:#6b7280; }
-    .tk-chip.active .tk-count { background:rgba(255,255,255,.25); color:#fff; }
-    .tk-chip.active .tk-owed { color:#dbeafe; }
-    .tk-chip.zero:not(.active) { opacity:.6; }
+    .tk-picker { width:440px; max-width:100%; }
+    .tk-picker select { width:100%; font-weight:600; }
     .tk-month { display:flex; align-items:center; gap:6px; }
     .tk-month select { width:auto; min-width:150px; }
     .tk-month .btn { padding:3px 10px; }
@@ -101,28 +98,31 @@
         <div class="card mb-3">
             <div class="card-body py-3">
                 <div class="tk-filter-row">
-                    <div class="tk-filter-label">Agent</div>
-                    <div class="tk-chips">
-                        @php $all = $report->allAgents(); @endphp
-                        <a href="{{ $report->url(['agent' => null]) }}" class="tk-chip {{ $f['agent'] === null ? 'active' : '' }}">
-                            All agents <span class="tk-count">{{ $all->tickets }}</span>
-                        </a>
-                        @foreach($agents as $agent)
-                            <a href="{{ $report->url(['agent' => $agent->id]) }}"
-                               class="tk-chip {{ $f['agent'] === $agent->id ? 'active' : '' }} {{ $agent->tickets ? '' : 'zero' }}"
-                               title="{{ $agent->tickets }} tickets · we owe {{ $money($agent->issue) }}">
-                                {{ $agent->name }} <span class="tk-count">{{ $agent->tickets }}</span>
-                                @if($agent->tickets)<span class="tk-owed">{{ $money($agent->issue) }}</span>@endif
-                            </a>
-                        @endforeach
-                        @if($noAgent)
-                            <a href="{{ $report->url(['agent' => 0]) }}"
-                               class="tk-chip {{ $f['agent'] === 0 ? 'active' : '' }} {{ $noAgent->tickets ? '' : 'zero' }}"
-                               title="Tickets saved without an agent: add the agent on the ticket">
-                                No agent <span class="tk-count">{{ $noAgent->tickets }}</span>
-                                @if($noAgent->tickets)<span class="tk-owed">{{ $money($noAgent->issue) }}</span>@endif
-                            </a>
-                        @endif
+                    <label class="tk-filter-label mb-0" for="tkAgent">Agent</label>
+                    @php
+                        $all = $report->allAgents();
+                        // "60 tickets, €29,480.76 owed" (what we owe the agent for the tickets in this period)
+                        $count = function ($row) use ($money) {
+                            return $row->tickets . ($row->tickets === 1 ? ' ticket' : ' tickets')
+                                . ($row->tickets ? ', ' . $money($row->issue) . ' owed' : '');
+                        };
+                        $knownAgent = $f['agent'] === null || $f['agent'] === 0 || $agents->contains('id', $f['agent']);
+                    @endphp
+                    <div class="tk-picker">
+                        {{-- picking an agent opens the page for that agent, keeping the month, period and filters --}}
+                        <select id="tkAgent" class="form-control form-control-sm">
+                            <option value="" {{ $f['agent'] === null ? 'selected' : '' }} data-url="{{ $report->url(['agent' => null]) }}">All agents — {{ $count($all) }}</option>
+                            @foreach($agents as $agent)
+                                <option value="{{ $agent->id }}" {{ $f['agent'] === $agent->id ? 'selected' : '' }} data-url="{{ $report->url(['agent' => $agent->id]) }}">{{ $agent->name }} — {{ $count($agent) }}</option>
+                            @endforeach
+                            @if($noAgent)
+                                {{-- tickets saved without an agent (add the agent on the ticket) --}}
+                                <option value="0" {{ $f['agent'] === 0 ? 'selected' : '' }} data-url="{{ $report->url(['agent' => 0]) }}">No agent — {{ $count($noAgent) }}</option>
+                            @endif
+                            @unless($knownAgent)
+                                <option value="{{ $f['agent'] }}" selected data-url="{{ $report->url() }}">{{ $report->agentName() }}</option>
+                            @endunless
+                        </select>
                     </div>
                 </div>
 
@@ -312,6 +312,10 @@
         // the month list opens that month (keeping the week button when one is chosen)
         $('#tkMonth').on('change', function () {
             window.location = $(this).data('url').replace('__MONTH__', this.value);
+        });
+        // the agent dropdown opens that agent's tickets (same month, period and filters)
+        $('#tkAgent').on('change', function () {
+            window.location = $(this).find('option:selected').data('url');
         });
         // the filter form: empty fields stay out of the page address
         $('#tkMore').on('submit', function () {
