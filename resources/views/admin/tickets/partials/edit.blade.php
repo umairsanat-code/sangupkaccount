@@ -101,6 +101,7 @@
                                 <select id="edit_status" name="status" class="form-control">
                                     <option value="">Select Status</option>
                                     <option value="Booked">Booked</option>
+                                    <option value="Checked In">Checked In</option>
                                     <option value="Cancelled">Cancelled</option>
                                     <option value="VOIDED">VOIDED</option>
                                 </select>
@@ -193,6 +194,8 @@
 
                     <!-- Payment Details -->
                     <div class="form-group">
+                        {{-- unticked = the payments stay as they are --}}
+                        <input type="hidden" name="payment_received" value="0">
                         <input type="checkbox" id="edit_payment_checkbox" name="payment_received" value="1">
                         <label for="edit_payment_checkbox">Payment Received</label>
                     </div>
@@ -260,23 +263,8 @@
 
 {{--</script>--}}
 <script>
-    // Simulating database status; replace this with the actual value from the database.
-    const databasePaymentStatus = 'true'; // Example: Replace with `response.data.sales[0].payment_status`
-
-    // Set the checkbox state based on the database value
-    const paymentCheckbox = document.getElementById('edit_payment_checkbox');
-    if (databasePaymentStatus === 'true') {
-        paymentCheckbox.checked = true;
-    } else if (databasePaymentStatus === 'false') {
-        paymentCheckbox.checked = false;
-    }
-
-    // Trigger the change event to execute associated logic
-    const paymentFields = document.getElementById('edit_payment_fields');
-    paymentFields.style.display = paymentCheckbox.checked ? 'block' : 'none';
-
-    // Add event listener for manual changes
-    paymentCheckbox.addEventListener('change', function () {
-        paymentFields.style.display = this.checked ? 'block' : 'none';
+    // The payment fields show while "Payment Received" is ticked (the Edit button ticks it when the ticket has a payment).
+    document.getElementById('edit_payment_checkbox').addEventListener('change', function () {
+        document.getElementById('edit_payment_fields').style.display = this.checked ? 'block' : 'none';
     });
 </script>

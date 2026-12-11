@@ -1094,7 +1094,7 @@ class DailySaleTicketController extends Controller
         'ticket_number' => 'nullable|string|max:255',
         'remarks' => 'required',
         'booking_status' => 'nullable|in:booked,issue',
-    ] + PnrRules::trackingFields(), PnrRules::messages());
+    ] + PnrRules::trackingFields(true), PnrRules::messages()); // route + travel date required for a new ticket
 
     $data['issued_price'] = $request->issued_price ?? 0;
     $data['pendings'] = (float) $data['sale_price'] - (float) $data['payment'];

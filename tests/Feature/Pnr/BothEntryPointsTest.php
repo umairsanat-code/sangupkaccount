@@ -101,7 +101,8 @@ class BothEntryPointsTest extends TestCase
     {
         $this->actingAs($this->staff)->postJson(route('pnr.store'), [
             'pnr' => 'TRK0001', 'pax_name' => 'AHMED/SARA MS', 'ttl' => $this->ttl->format('d/m/Y H:i'),
-            'route' => 'MAD LHE', 'sale_price' => 800, 'received' => 200, 'payment_type' => 'bank',
+            'route' => 'MAD LHE', 'travel_date' => $this->ttl->copy()->addDays(10)->toDateString(),
+            'sale_price' => 800, 'received' => 200, 'payment_type' => 'bank',
         ])->assertOk();
 
         $ticket = DailySaleTicket::where('pnr', 'TRK0001')->firstOrFail();
@@ -114,6 +115,7 @@ class BothEntryPointsTest extends TestCase
     {
         $this->actingAs($this->staff)->postJson(route('pnr.store'), [
             'pnr' => 'DUPE001', 'pax_name' => 'X', 'ttl' => $this->ttl->format('d/m/Y H:i'),
+            'route' => 'BCN ISB', 'travel_date' => $this->ttl->copy()->addDays(10)->toDateString(),
         ])->assertOk();
 
         $this->actingAs($this->staff)->post(route('daily_report.store'), $this->cashBookForm(['pnr' => 'dupe001']))

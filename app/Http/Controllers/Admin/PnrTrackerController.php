@@ -280,7 +280,7 @@ class PnrTrackerController extends Controller
             'payment_type'   => 'nullable|in:cash,card,bank',
             'card_name'      => ['nullable', Rule::in(CardPayment::BANK_NAMES)],
             'remarks'        => 'nullable|string|max:2000',
-        ] + PnrRules::trackingFields(), PnrRules::messages());
+        ] + PnrRules::trackingFields(!$ticket), PnrRules::messages()); // route + travel date required when adding
 
         $data['time_limit'] = $this->parseOrFail($data['ttl']);
         $data['system'] = $data['system'] ?? '';

@@ -42,18 +42,25 @@ class PnrRules
     public static function messages(): array
     {
         return [
-            'pnr.regex'  => 'The PNR must be 5 to 20 letters or digits.',
-            'pnr.unique' => 'This PNR is already open in the PNR Tracker (it may have been added by a colleague).',
+            'pnr.regex'            => 'The PNR must be 5 to 20 letters or digits.',
+            'pnr.unique'           => 'This PNR is already open in the PNR Tracker (it may have been added by a colleague).',
+            'route.required'       => 'Add the route (e.g. BCN ISB).',
+            'travel_date.required' => 'Add the travel date: the PNR reminders are based on it.',
         ];
     }
 
-    /** The PNR-tracking fields (both forms). */
-    public static function trackingFields(): array
+    /**
+     * The PNR-tracking fields (both forms). A new booking must have its route and travel date, because the
+     * travel-date reminders are based on them. Editing an older booking that has neither still saves.
+     */
+    public static function trackingFields(bool $creating = false): array
     {
+        $required = $creating ? 'required' : 'nullable';
+
         return [
             'airline_id'     => 'nullable|exists:airlines,id',
-            'route'          => 'nullable|string|max:100',
-            'travel_date'    => 'nullable|date',
+            'route'          => $required . '|string|max:100',
+            'travel_date'    => $required . '|date',
             'pax_count'      => 'nullable|integer|min:1|max:99',
             'customer_phone' => 'nullable|string|max:60',
         ];

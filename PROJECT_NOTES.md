@@ -118,10 +118,25 @@ Replaces the team's Google Sheet. Full details, file map and go-live steps are i
   in the main part. Card and bank payments (Add PNR, Add payment, Cash Book form) pick the account from
   `CardPayment::BANK_NAMES` (SANTANDER/BBVA/LACIAXA SANGU, BBVA/LACIAXA IMRO), saved as `daily_sale_ticket_payments.card_name`.
   `DailySaleTicketPayment` was missing `card_name` and `payment_stage` in `$fillable` (they were silently dropped) — fixed.
+- A **new** booking (Add PNR, Cash Book create form) needs the **route and travel date** (2026-12-11; the reminders are
+  based on the travel date). Editing an older booking without them still saves (`PnrRules::trackingFields($creating)`).
 - **Needs the server cron** (`schedule:run` every minute; Alert settings shows the command and ✅/⛔ status, and “Run the alert
   check now”). Without it, alerts only go out from the backup check while someone uses the app (fix of 2026-12-09 in PNR_ALERTS_PLAN.md).
 - Local: `MAIL_MAILER=log`, so alert emails go to `storage/logs/laravel.log`. Running `pnr:alerts` locally with the
   WhatsApp token saved **posts real messages to the team group**.
+
+## Tickets page, ticket edit, customer search (2026-12-11)
+- `/tickets` (`TicketController@index` + `App\Services\Tickets\TicketReport`, server-rendered, no AJAX): issued tickets by
+  **agent** (buttons with ticket count and amount owed; a "No agent" button appears for tickets saved without one),
+  **month** and **period** (Last 7 days = default; if empty, the latest 7 days with tickets; whole month; 1–7, 8–15,
+  16–23, 24–end; all dates; custom issue dates), plus status and the older filters (departure city, flight dates, airline,
+  ticket number). Same rules as the agent statement: issue date = `sales.sale_date`, owed = `tickets.purchase_price`,
+  refunded left out by default. "Earned" (sale − issue) only for roles with `finance.view`. Totals under the table follow
+  the table's search box; Excel/CSV exports carry plain numbers. 100 rows a page.
+- Tickets-detail **Edit** pop-up fills every saved field (pax name, PNR, issue date, payment status, first payment).
+  Saving moves the sale's paid/pending only by what changed, so later payments and refunds stay. NIE / passport no. are
+  saved only where the `tickets` table has those columns (the local copy doesn't).
+- Customer list search also finds a family by its **members** (passenger names on its tickets): `/teams/all` adds `family_members`.
 
 ## UI rules (after the 2026-11-24 UI audit)
 - `public/js/app.js` already contains jQuery 3.5, Bootstrap **4**, AdminLTE and toastr. `layouts/master.blade.php` loads

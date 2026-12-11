@@ -54,6 +54,7 @@ class StaffVisibilityTest extends TestCase
     {
         $this->actingAs($user)->postJson(route('pnr.store'), $extra + [
             'pnr' => $pnr, 'pax_name' => 'PAX/' . $pnr, 'ttl' => $this->ttl($hoursLeft),
+            'route' => 'BCN ISB', 'travel_date' => Carbon::now('Europe/Madrid')->addDays(30)->toDateString(),
         ])->assertOk();
         // the "PNR … added." toast is flashed to the session, which all requests of a test share
         $this->flushSession();

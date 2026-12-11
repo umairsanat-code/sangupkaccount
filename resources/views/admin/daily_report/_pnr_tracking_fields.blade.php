@@ -11,6 +11,8 @@
         'issue'  => 'Ticketed – already issued, no alerts',
     ];
     $currentStatus = old('booking_status', $ticket ? $ticket->status : 'booked');
+    // a new ticket needs its route and travel date (the PNR reminders use them); an older one can be saved without
+    $required = $ticket ? '' : 'required';
 @endphp
 <div class="pnr-tracking-box mt-3">
     <div class="pnr-tracking-title">
@@ -40,12 +42,13 @@
     </div>
     <div class="row mt-2">
         <div class="col-md-6">
-            <label>Route</label>
-            <input type="text" name="route" class="form-control" maxlength="100" placeholder="e.g. BCN ISB" value="{{ old('route', optional($ticket)->route) }}">
+            <label>Route @unless($ticket)<span class="pnr-req">*</span>@endunless</label>
+            <input type="text" name="route" class="form-control" maxlength="100" placeholder="e.g. BCN ISB" value="{{ old('route', optional($ticket)->route) }}" {{ $required }}>
         </div>
         <div class="col-md-6">
-            <label>Travel date</label>
-            <input type="date" name="travel_date" class="form-control" value="{{ old('travel_date', optional(optional($ticket)->travel_date)->format('Y-m-d')) }}">
+            <label>Travel date @unless($ticket)<span class="pnr-req">*</span>@endunless</label>
+            <input type="date" name="travel_date" class="form-control" value="{{ old('travel_date', optional(optional($ticket)->travel_date)->format('Y-m-d')) }}" {{ $required }}>
+            @unless($ticket)<small class="text-muted">The PNR reminders are based on it.</small>@endunless
         </div>
     </div>
     <div class="row mt-2">

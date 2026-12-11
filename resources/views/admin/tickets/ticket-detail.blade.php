@@ -419,41 +419,59 @@
                 loadTickets(tab);
             });
 
-            // Edit Ticket
+            // Edit Ticket: fill the form with everything the ticket already has, so nothing is lost on save
             $(document).on('click', '.editTicketBtn', function () {
                 let ticketId = $(this).data('id');
                 $.get(`/tickets/${ticketId}/edit`, function(response){
-                    if(response.success){
-                        let data = response.data;
-                        $('#edit_ticket_id').val(data.id);
-                        $('#edit_ticket_number').val(data.ticket_number);
-                        $('#edit_flight_date').val(data.flight_date);
-                        $('#edit_airline_id').val(data.airline_id);
-                        $('#edit_departure_city').val(data.departure_city);
-                        $('#edit_destination_city').val(data.destination_city);
-                        $('#edit_class').val(data.class);
-                        $('#edit_status').val(data.status);
-                        $('#edit_note').val(data.note);
-                        $('#edit_refund_status').val(data.refund_status);
-                        $('#edit_idCard').val(data.id_card);
-                        $('#edit_passportno').val(data.passport_no);
-                        $('#agent_id_select').val(data.agent_id).trigger('change');
-                        if(data.sales.length>0){
-                            let sale = data.sales[0];
-                            $('#edit_sale_id').val(sale.id);
-                            $('#edit_sale_price').val(sale.sale_price);
-                            $('#edit_purchase_price').val(data.purchase_price);
-                            let paymentStatus = (sale.payment_status||'').toLowerCase();
-                            $('#edit_payment_checkbox').prop('checked', paymentStatus=='paid');
-                            let paid = sale.payment_method || {};
-                            $('#edit_amount_paid').val(paid.amount_paid||'');
-                            $('#edit_payment_method').val(paid.payment_method||'');
-                            $('#edit_bank_name').val(paid.bank_name||'');
-                            $('#edit_card_number').val(paid.card_number||'');
-                            $('#edit_payment_date').val(paid.payment_date||'');
+                    if(!response.success) return;
+                    let data = response.data;
+                    let $form = $('#editTicketForm');
+                    $form[0].reset();
+                    $form.find('.error-text').text('');
+                    // date inputs only take YYYY-MM-DD
+                    const day = v => v ? String(v).substring(0, 10) : '';
+                    // a dropdown keeps the saved value, even one that isn't in its list
+                    const choose = ($select, value) => {
+                        value = value === null || value === undefined ? '' : String(value);
+                        if (value !== '' && !$select.find('option').filter(function () { return this.value === value; }).length) {
+                            $select.append($('<option>').val(value).text(value));
                         }
-                        $('#editTicketModal').modal('show');
-                    }
+                        $select.val(value);
+                    };
+
+                    $('#edit_ticket_id').val(data.id);
+                    $('#edit_ticket_number').val(data.ticket_number || '');
+                    $('#edit_flight_date').val(day(data.flight_date));
+                    choose($('#edit_airline_id'), data.airline_id);
+                    $('#edit_customer_name').val(data.customer_name || '');
+                    $('#edit_departure_city').val(data.departure_city || '');
+                    $('#edit_destination_city').val(data.destination_city || '');
+                    choose($('#edit_class'), data.class);
+                    choose($('#edit_status'), data.status);
+                    $('#edit_purchase_price').val(data.purchase_price);
+                    $('#edit_idCard').val(data.id_card || '');
+                    $('#edit_passportno').val(data.passport_no || '');
+                    $('#edit_pnr_date').val(data.pnr || '');
+                    choose($('#agent_id_select'), data.agent_id);
+                    $('#agent_id_select').trigger('change');
+                    $('#edit_note').val(data.note || '');
+
+                    let sale = (data.sales || [])[0] || null;
+                    // the payment taken when the ticket was sold (payments added later stay as they are)
+                    let paid = sale && sale.payment_method ? sale.payment_method : null;
+                    $('#edit_sale_id').val(sale ? sale.id : '');
+                    $('#edit_sale_price').val(sale ? sale.sale_price : '');
+                    $('#edit_sale_date').val(sale ? day(sale.sale_date) : '');
+                    choose($('#edit_payment_status'), sale ? sale.payment_status : 'Pending');
+                    $('#edit_payment_checkbox').prop('checked', !!paid);
+                    $('#edit_amount_paid').val(paid ? paid.amount_paid : '');
+                    let method = paid && paid.payment_method ? String(paid.payment_method) : 'Cash';
+                    choose($('#edit_payment_method'), method.charAt(0).toUpperCase() + method.slice(1).toLowerCase());
+                    $('#edit_bank_name').val(paid ? (paid.bank_name || '') : '');
+                    $('#edit_card_number').val(paid && paid.card_number !== 'none' ? (paid.card_number || '') : '');
+                    $('#edit_payment_date').val(paid ? day(paid.payment_date) : '');
+                    $('#edit_payment_fields').toggle(!!paid);
+                    $('#editTicketModal').modal('show');
                 });
             });
 
@@ -461,20 +479,23 @@
             $('#editTicketForm').submit(function(e){
                 e.preventDefault();
                 let ticketId = $('#edit_ticket_id').val();
-                $.ajax({
-                    url: `/tickets/${ticketId}`,
-                    type: 'PUT',
-                    data: $(this).serialize(),
-                    success: function(res){
+                let $button = $(this).find('[type=submit]').prop('disabled', true);
+                $.ajax({ url: `/tickets/${ticketId}`, type: 'PUT', data: $(this).serialize() })
+                    .done(function(res){
                         if(res.success){
                             alert('Ticket updated successfully!');
                             $('#editTicketModal').modal('hide');
                             loadTickets('active');
                         } else {
-                            alert('Failed to update ticket');
+                            alert(res.message || 'Failed to update ticket');
                         }
-                    }
-                });
+                    })
+                    .fail(function(xhr){
+                        let json = xhr.responseJSON || {};
+                        let errors = json.errors ? [].concat.apply([], Object.values(json.errors)) : [];
+                        alert(errors.length ? 'Please check:\n' + errors.join('\n') : (json.message || 'Failed to update ticket'));
+                    })
+                    .always(function(){ $button.prop('disabled', false); });
             });
 
             // Payment Modal

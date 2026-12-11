@@ -36,6 +36,7 @@ class OpenListOrderTest extends TestCase
         $this->actingAs($this->staff)->postJson(route('pnr.store'), [
             'pnr' => $pnr, 'pax_name' => 'PAX/' . $pnr,
             'ttl' => Carbon::now('Europe/Madrid')->addHours($hoursLeft)->format('d/m/Y H:i'),
+            'route' => 'BCN ISB', 'travel_date' => Carbon::now('Europe/Madrid')->addDays(30)->toDateString(),
         ])->assertOk();
         $this->flushSession();
 

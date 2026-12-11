@@ -343,12 +343,12 @@
                         </select>
                     </div>
                     <div class="form-group col-sm-4">
-                        <label for="f_route">Route</label>
-                        <input type="text" class="form-control" id="f_route" name="route" maxlength="100" placeholder="e.g. BCN ISB">
+                        <label for="f_route">Route <span class="req new-only">*</span></label>
+                        <input type="text" class="form-control new-required" id="f_route" name="route" maxlength="100" placeholder="e.g. BCN ISB">
                     </div>
                     <div class="form-group col-sm-4">
-                        <label for="f_travel_date">Travel date</label>
-                        <input type="date" class="form-control" id="f_travel_date" name="travel_date">
+                        <label for="f_travel_date">Travel date <span class="req new-only">*</span></label>
+                        <input type="date" class="form-control new-required" id="f_travel_date" name="travel_date">
                     </div>
                 </div>
                 <div class="form-row">
@@ -641,6 +641,9 @@ $(function () {
         resetModal($('#pnrModal'));
         $('#pnrModalTitle').text('Add PNR');
         $('#pnrModal .only-add').show();
+        // a new PNR needs its route and travel date (the reminders use them); editing an older one doesn't
+        $('#pnrModal .new-required').prop('required', true);
+        $('#pnrModal .new-only').show();
         $('#moreDetails').collapse('hide');
         $('#pnrModal').modal('show');
     });
@@ -650,6 +653,8 @@ $(function () {
         resetModal($('#pnrModal'));
         $('#pnrModalTitle').text('Edit PNR ' + row(this).data('pnr'));
         $('#pnrModal .only-add').hide();
+        $('#pnrModal .new-required').prop('required', false);
+        $('#pnrModal .new-only').hide();
         $.get(BASE + '/' + currentId).done(function (t) {
             $('#f_pnr').val(t.pnr); $('#f_pax_name').val(t.pax_name); $('#f_ttl').val(t.ttl).trigger('input');
             $('#f_airline_id').val(t.airline_id || ''); $('#f_route').val(t.route || '');

@@ -64,12 +64,40 @@ class TeamController extends Controller
     {
         try {
             $teams=Customer::orderBy('created_at', 'desc')->get();
+            // Each customer (head of family) also lists the family members: the passenger names on its tickets,
+            // so the Customer list's search finds a family by any of its members.
+            $members = self::familyMembers();
+            $teams->each(function ($customer) use ($members) {
+                $head = mb_strtolower(trim((string) $customer->name));
+                $customer->setAttribute('family_members', array_values(array_filter(
+                    $members[$customer->id] ?? [],
+                    function ($name) use ($head) { return mb_strtolower($name) !== $head; }
+                )));
+            });
             return response()->json(['status' => true, 'data' => $teams], JsonResponse::HTTP_OK);
         } catch (Exception $e) {
             DB::rollBack();
             $this->saveExceptionLog($e, 'TeamController exception');
             return response()->json(['status' => false, 'data' => $e->getMessage()], JsonResponse::HTTP_OK);
         }
+    }
+
+    /** customer id => the different passenger names on its tickets, A–Z (one query for all customers). */
+    private static function familyMembers(): array
+    {
+        $names = [];
+        DB::table('tickets')
+            ->whereNotNull('customer_name')->where('customer_name', '<>', '')
+            ->select('customer_id', 'customer_name')->distinct()->orderBy('customer_name')
+            ->get()
+            ->each(function ($row) use (&$names) {
+                $name = trim(preg_replace('/\s+/', ' ', $row->customer_name));
+                if ($name !== '') {
+                    $names[$row->customer_id][mb_strtolower($name)] = $names[$row->customer_id][mb_strtolower($name)] ?? $name;
+                }
+            });
+
+        return array_map('array_values', $names);
     }
 
     /**

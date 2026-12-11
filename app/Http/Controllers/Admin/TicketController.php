@@ -10,13 +10,13 @@ use App\Models\PaymentTicket;
 use App\Models\Profit;
 use App\Models\Sale;
 use App\Models\Ticket;
+use App\Services\Tickets\TicketReport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Barryvdh\DomPDF\Facade\Pdf;
-
-use Yajra\DataTables\DataTables;
 
 class TicketController extends Controller
 {
@@ -28,56 +28,22 @@ class TicketController extends Controller
     }
 
 
+    /**
+     * Tickets page: the issued tickets by agent and issue date (last 7 days to start with), each with its issue
+     * price (what we owe the agent), sale price and what we earned, and the totals (App\Services\Tickets\TicketReport).
+     */
     public function index(Request $request)
     {
-        if ($request->ajax()) {
-            // Base query for tickets
-            $tickets = Ticket::with(['airline', 'customer']);
+        $report = TicketReport::fromRequest($request);
 
-            // Apply filters
-            if ($request->departure_city) {
-                $tickets->where('departure_city', 'LIKE', '%' . $request->departure_city . '%');
-            }
-
-            if ($request->airline_id) { // Filter by airline_id
-                $tickets->where('airline_id', $request->airline_id);
-            }
-            if ($request->issue_start_date || $request->issue_end_date) {
-                // dd($request->issue_start_date || $request->issue_end_date);
-
-                $tickets->whereBetween('flight_date', [$request->issue_start_date, $request->issue_end_date]);
-            }
-            //  if ($request->issue_date) {
-            //     $tickets->where('flight_date', 'LIKE', '%' . $request->issue_date . '%');
-            // }
-
-            if ($request->ticket_number) {
-                $tickets->where('ticket_number', 'LIKE', '%' . $request->ticket_number . '%');
-            }
-
-            return DataTables::of($tickets)
-                ->addColumn('customer', function ($ticket) {
-                    return $ticket->customer->name;
-                })
-                ->addColumn('airline', function ($ticket) {
-                    return $ticket->airline->name;
-                })
-                ->addColumn('actions', function ($ticket) {
-                    return '
-                    <a href="' . route('tickets-detail', $ticket->id) . '" class="btn btn-primary btn-sm">View</a>
-                    <form action="' . route('tickets.destroy', $ticket) . '" method="POST" class="d-inline">
-                        ' . csrf_field() . method_field('DELETE') . '
-                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                    </form>';
-                })
-                ->rawColumns(['actions'])
-                ->make(true);
-        }
-
-        // Fetch all airlines for the dropdown
-        $airlines = Airline::all();
-
-        return view('admin.tickets.index', compact('airlines'));
+        return view('admin.tickets.index', [
+            'report'     => $report,
+            'rows'       => $report->rows(),
+            'totals'     => $report->totals(),
+            'agents'     => $report->agents(),
+            'airlines'   => Airline::orderBy('name')->get(['id', 'name']),
+            'seesProfit' => $request->user()->can('finance.view'), // "Earned" (profit), as on the Dashboard / PNR Tracker
+        ]);
     }
 
 
@@ -248,10 +214,15 @@ class TicketController extends Controller
 //        }
 //    }
 
+    /** Everything the Edit pop-up fills in: the ticket, its sale and the payment taken when it was sold. */
     public function edit($id)
     {
-        $ticket = Ticket::with(['sales', 'sales.paymentMethod','airline'])->findOrFail($id);
-//        dd($ticket->toArray());
+        $ticket = Ticket::with([
+            'sales' => function ($query) { $query->orderBy('id'); },
+            'sales.paymentMethod' => function ($query) { $query->orderBy('id'); }, // the first payment
+            'airline',
+        ])->findOrFail($id);
+
         return response()->json([
             'success' => true,
             'data' => $ticket,
@@ -275,7 +246,7 @@ class TicketController extends Controller
             'sale_date' => 'required|date',
             'payment_status' => 'required|in:Pending,Paid,Partially Paid',
             'amount_paid' => 'nullable|numeric|min:0|required_if:payment_received,1',
-            'payment_received' => 'required|boolean',
+            'payment_received' => 'nullable|boolean', // unticked: the payments stay as they are
             'payment_method' => 'required_if:payment_received,1|string|in:Cash,Bank,Card',
             'bank_name' => 'nullable|max:255',
             'payment_date' => 'required_if:payment_received,1',
@@ -291,36 +262,40 @@ class TicketController extends Controller
 
         DB::beginTransaction();
         try {
-            // Find the ticket to update
             $ticket = Ticket::findOrFail($ticketId);
-            $ticket->update($validated);
+            $ticket->update(self::ticketColumns($validated));
 
-            // Update the sale record related to this ticket
-            $sale = Sale::find($request->sale_id);
-//            dd($request->all());
+            // The ticket's sale. Only what changed in the form moves its totals: payments added later
+            // (Clear payment) and refunds stay as they are.
+            $sale = $ticket->sales()->find($request->sale_id) ?: $ticket->sales()->orderBy('id')->first();
+            if ($sale) {
+                $paidBefore = (float) $sale->total_amount_paid;
+                $paid = $paidBefore;
+                if ($request->boolean('payment_received')) {
+                    // the payment taken when the ticket was sold
+                    $payment = $sale->payments()->orderBy('id')->first()
+                        ?: new PaymentTicket(['sale_id' => $sale->id, 'card_number' => 'none']);
+                    $paid += (float) ($validated['amount_paid'] ?? 0) - (float) $payment->amount_paid;
+                    $payment->fill([
+                        'amount_paid' => $validated['amount_paid'] ?? 0,
+                        'payment_method' => $validated['payment_method'],
+                        'bank_name' => $validated['bank_name'] ?? null,
+                        'payment_date' => $validated['payment_date'],
+                    ])->save();
+                }
+                $pending = $sale->pending_amount === null
+                    ? (float) $validated['sale_price'] - $paid
+                    : (float) $sale->pending_amount + ((float) $validated['sale_price'] - (float) $sale->sale_price) - ($paid - $paidBefore);
 
-            $sale->update([
-                'sale_price' => $validated['sale_price'],
-                'sale_date' => $validated['sale_date'],
-                'payment_status' => $validated['payment_status'],
-                'total_amount_paid' => $validated['amount_paid'] ?? 0,
-                'pending_amount' => $validated['sale_price'] - ($validated['amount_paid'] ?? 0),
-            ]);
-            // Update profit if sale price or purchase price changed
-            $profitAmount = $sale->sale_price - $ticket->purchase_price;
-            $sale->profit->update([
-                'profit_amount' => $profitAmount,
-            ]);
-
-            // If payment has been received, update the payment details
-            if ($validated['payment_received']) {
-                $paymentTicket = $sale->paymentMethod ?? new PaymentTicket();
-                $paymentTicket->update([
-                    'amount_paid' => $validated['amount_paid'],
-                    'payment_method' => $validated['payment_method'],
-                    'bank_name' => $validated['bank_name'],
-                    'card_number' => 'none',
-                    'payment_date' => $validated['payment_date'],
+                $sale->update([
+                    'sale_price' => $validated['sale_price'],
+                    'sale_date' => $validated['sale_date'],
+                    'payment_status' => $validated['payment_status'],
+                    'total_amount_paid' => $paid,
+                    'pending_amount' => $pending,
+                ]);
+                Profit::updateOrCreate(['sale_id' => $sale->id], [
+                    'profit_amount' => (float) $sale->sale_price - (float) $ticket->purchase_price,
                 ]);
             }
 
@@ -331,6 +306,23 @@ class TicketController extends Controller
             DB::rollBack();
             return response()->json(['success' => false, 'message' => 'An error occurred: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * The ticket's own fields from the edit form. NIE and passport number are saved only where the tickets table
+     * has those columns (a database copied from an older version doesn't have them, and saving would fail).
+     */
+    private static function ticketColumns(array $validated): array
+    {
+        static $columns = null;
+        $columns = $columns ?? Schema::getColumnListing('tickets');
+        foreach (['passport_no', 'id_card'] as $column) {
+            if (!in_array($column, $columns, true)) {
+                unset($validated[$column]);
+            }
+        }
+
+        return $validated;
     }
 
     public function destroy(Ticket $ticket)

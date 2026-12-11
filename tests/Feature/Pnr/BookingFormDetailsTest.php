@@ -52,6 +52,7 @@ class BookingFormDetailsTest extends TestCase
     {
         $this->actingAs($this->staff)->postJson(route('pnr.store'), $fields + [
             'pax_name' => 'KHAN/ALI MR', 'ttl' => $this->ttl(),
+            'route' => 'BCN ISB', 'travel_date' => Carbon::now('Europe/Madrid')->addDays(30)->toDateString(),
         ])->assertOk();
         $this->flushSession();
 
@@ -109,6 +110,7 @@ class BookingFormDetailsTest extends TestCase
             'date' => Carbon::now('Europe/Madrid')->toDateString(), 'time_limit' => Carbon::now('Europe/Madrid')->addDays(3)->format('Y-m-d\T17:00'),
             'pnr' => 'CBBANK1', 'issued_price' => '450', 'pax_name' => 'KHAN/ALI MR', 'system' => 'Amadeus', 'remarks' => 'x',
             'payment_stage' => 'first', 'sale_price' => '500', 'payment' => '100', 'type' => 'bank', 'card_name' => 'LACIAXA IMRO',
+            'route' => 'BCN ISB', 'travel_date' => Carbon::now('Europe/Madrid')->addDays(30)->toDateString(),
         ];
         $this->actingAs($this->staff)->post(route('daily_report.store'), $form)->assertRedirect(route('daily_report.index'));
         $ticket = DailySaleTicket::where('pnr', 'CBBANK1')->firstOrFail();

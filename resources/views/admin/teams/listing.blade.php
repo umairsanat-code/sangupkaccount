@@ -6,6 +6,8 @@
  {!! customDatatableCss() !!}
  {!! select2CssCustom() !!}
 <style>
+    /* family members (passenger names on the customer's tickets) under the head of family's name */
+    .family-members { font-size: 12px; color: #6b7280; white-space: normal; min-width: 180px; margin-top: 2px; }
 
     .file-card {
         display: flex;
@@ -294,7 +296,24 @@
             },
             columns: [
                 { data: 'service_number' },
-                { data: 'name' },
+                {
+                    // head of family + the family members (passenger names on its tickets);
+                    // the search box finds the family by any member's name
+                    data: 'name',
+                    render: function (data, type, row) {
+                        var members = row.family_members || [];
+                        if (type === 'filter') return [data].concat(members).join(' ');
+                        if (type !== 'display') return data;
+                        var esc = function (s) { return $('<div>').text(s == null ? '' : s).html(); };
+                        var html = esc(data);
+                        if (members.length) {
+                            var shown = members.slice(0, 8).map(esc).join(', ');
+                            var more = members.length > 8 ? ' +' + (members.length - 8) + ' more' : '';
+                            html += '<div class="family-members" title="' + esc(members.join(', ')) + '">Family: ' + shown + more + '</div>';
+                        }
+                        return html;
+                    }
+                },
                 { data: 'email' },
                 { data: 'phone' },
                 { data: 'pnr' },
