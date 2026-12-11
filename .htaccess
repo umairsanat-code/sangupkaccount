@@ -14,6 +14,11 @@
     RewriteRule ^[^/]+\.(md|sh|sql|xml|yml|yaml|json|lock|log|dist)$ - [F,L,NC]
     RewriteRule ^\.(?!well-known/) - [F,L]
 
+    # LiteSpeed: a Flight Finder search runs inside this request; let it finish when the agent leaves the page.
+    <IfModule LiteSpeed>
+        RewriteRule ^flight-finder/[0-9]+/run$ - [E=noabort:1,E=noconntimeout:1]
+    </IfModule>
+
     # Everything else goes to Laravel.
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f

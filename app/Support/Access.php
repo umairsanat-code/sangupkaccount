@@ -38,6 +38,8 @@ class Access
         'module.pnr_settings'      => 'PNR alert settings',
         'module.cash_book'         => 'Daily Cash Book',
         'module.ticket_rebranding' => 'Ticket Rebranding',
+        'module.flight_finder'     => 'Cheapest Flight Finder',
+        'module.flight_finder_settings' => 'Flight Finder settings (SerpApi keys)',
         'module.visa_umrah'        => 'Visa & Umrah',
         'module.expenses'          => 'Expenses',
         'module.card_payments'     => 'Card Payments',
@@ -62,6 +64,7 @@ class Access
         'module.pnr_tracker',
         'module.cash_book',
         'module.ticket_rebranding',
+        'module.flight_finder',
     ];
 
     /**
@@ -107,6 +110,8 @@ class Access
         'with-ticket'               => 'module.cash_book',
 
         'ticket-rebranding'         => 'module.ticket_rebranding',
+        'flight-finder'             => 'module.flight_finder',
+        'flight-finder/settings'    => 'module.flight_finder_settings',
         'visa-umrah'                => 'module.visa_umrah',
         'expenses'                  => 'module.expenses',
         'card-payments'             => 'module.card_payments',
@@ -131,6 +136,7 @@ class Access
         'module.pnr_tracker'       => '/pnr-tracker',
         'module.queries'           => '/inquiries',
         'module.ticket_rebranding' => '/ticket-rebranding',
+        'module.flight_finder'     => '/flight-finder',
         'module.members'           => '/members',
     ];
 

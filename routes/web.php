@@ -23,6 +23,8 @@ use App\Http\Controllers\Admin\VisaUmrahReportController;
 use App\Http\Controllers\Admin\TicketRebrandingController;
 use App\Http\Controllers\Admin\PnrTrackerController;
 use App\Http\Controllers\Admin\PnrSettingsController;
+use App\Http\Controllers\Admin\FlightFinderController;
+use App\Http\Controllers\Admin\FlightFinderSettingsController;
 
 
 /*
@@ -274,6 +276,26 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/ticket-rebranding/app/{path?}', [TicketRebrandingController::class, 'file'])
         ->where('path', '.*')
         ->name('ticket_rebranding.file');
+
+    /*============================ Cheapest Flight Finder (module.flight_finder) ========================== */
+    Route::prefix('flight-finder')->name('flight_finder.')->group(function () {
+        Route::get('/', [FlightFinderController::class, 'create'])->name('create');
+        Route::post('/', [FlightFinderController::class, 'store'])->name('store');
+        Route::get('/history', [FlightFinderController::class, 'history'])->name('history');
+        Route::get('/airports.json', [FlightFinderController::class, 'airports'])->name('airports');
+        Route::get('/quota', [FlightFinderController::class, 'quota'])->name('quota');
+        Route::get('/{search}', [FlightFinderController::class, 'show'])->where('search', '[0-9]+')->name('show');
+        Route::post('/{search}/run', [FlightFinderController::class, 'run'])->where('search', '[0-9]+')->name('run');
+        Route::get('/{search}/status', [FlightFinderController::class, 'status'])->where('search', '[0-9]+')->name('status');
+        Route::post('/{search}/again', [FlightFinderController::class, 'again'])->where('search', '[0-9]+')->name('again');
+
+        // Settings (SerpApi keys): Admin and SuperAdmin
+        Route::middleware('access:module.flight_finder_settings')->group(function () {
+            Route::get('/settings', [FlightFinderSettingsController::class, 'edit'])->name('settings');
+            Route::post('/settings', [FlightFinderSettingsController::class, 'update'])->name('settings.update');
+            Route::get('/settings/check', [FlightFinderSettingsController::class, 'check'])->name('settings.check');
+        });
+    });
 
     /*============================ PNR Tracker & TTL alerts (all logged-in users) ========================== */
     Route::prefix('pnr-tracker')->name('pnr.')->group(function () {

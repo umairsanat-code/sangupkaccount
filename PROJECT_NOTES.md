@@ -125,6 +125,25 @@ Replaces the team's Google Sheet. Full details, file map and go-live steps are i
 - Local: `MAIL_MAILER=log`, so alert emails go to `storage/logs/laravel.log`. Running `pnr:alerts` locally with the
   WhatsApp token saved **posts real messages to the team group**.
 
+## Cheapest Flight Finder (added 2026-12-04)
+Agents search several possible dates at once (round trip, one way, multi-city) and get the cheapest and the best option
+from Google Flights; they re-verify and book in Amadeus (the module never books). Full guide, install steps and file map:
+[CHEAPEST_FLIGHT_FINDER.md](CHEAPEST_FLIGHT_FINDER.md).
+- Sidebar **Cheapest Flight Finder** (permission `module.flight_finder`, Admin + Staff by default) at `/flight-finder`.
+  Staff see their own searches (`FlightSearch::visibleTo()`, same rule as the bookings).
+- Prices: **SerpApi only** (Google Flights). Fli (Python) was dropped on 2026-12-04: it got no round-trip fares for
+  longer stays and needed Python on the server. Free plan: 250 searches a month + 50 an hour per key; one flight
+  search uses about 3–10. All limits in `config/flight_search.php`.
+- Keys: **Flight Finder → Settings** (`/flight-finder/settings`, permission `module.flight_finder_settings`, Admin +
+  SuperAdmin): a main key and a backup key that searches switch to when the main one has no searches left, hits its
+  hourly limit or is refused. Stored encrypted (`AppSetting::setSecret`) in `app_settings`
+  (`flight_finder.serpapi_key`, `flight_finder.serpapi_backup_key`), never in the env file; shown only as the last 4 characters.
+- **No queue, no cron:** the results page POSTs `/flight-finder/{id}/run`, which runs the search inside that request
+  (at most 300 s) while the page polls `/status`. `.htaccess` has a LiteSpeed rule (`noabort`) so leaving the page
+  doesn't stop it. `./dev.sh start` runs `php -S` with 4 workers so the page can poll locally.
+- DB update for production: `php artisan migrate --force` or `database/sql/2026-12-04_cheapest_flight_finder.sql`
+  (needs the 2026-12-01 update first).
+
 ## Tickets page, ticket edit, customer search (2026-12-11)
 - `/tickets` (`TicketController@index` + `App\Services\Tickets\TicketReport`, server-rendered, no AJAX): issued tickets by
   **agent** (buttons with ticket count and amount owed; a "No agent" button appears for tickets saved without one),

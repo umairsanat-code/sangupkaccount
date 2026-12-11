@@ -12,7 +12,8 @@ case "$1" in
     fi
     echo "MySQL running on 127.0.0.1:3306 (db: sangupkc_account, user: root, no password)"
     echo "App: http://127.0.0.1:8000"
-    exec "$PHP" -S 127.0.0.1:8000 -t public index.php ;;
+    # 4 workers: a Flight Finder search runs inside its own request while the page polls its progress
+    exec env PHP_CLI_SERVER_WORKERS=4 "$PHP" -S 127.0.0.1:8000 -t public index.php ;;
   stop)
     "$T/mysql/bin/mysqladmin" --defaults-file="$T/my.cnf" shutdown && echo "MySQL stopped" ;;
   status)

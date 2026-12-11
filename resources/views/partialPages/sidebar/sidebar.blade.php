@@ -98,6 +98,14 @@
                     </a>
                 </li>
                 @endcan
+                @can('module.flight_finder')
+                <li class="nav-item">
+                    <a href="{{ route('flight_finder.create') }}" class="nav-link {{ request()->is('flight-finder*') ? 'active-nav' : '' }}">
+                        <i class="nav-icon fas fa-search-dollar"></i>
+                        <p>Cheapest Flight Finder</p>
+                    </a>
+                </li>
+                @endcan
                 @can('module.visa_umrah')
                 <li class="nav-item has-treeview {{ request()->is('visa-umrah*') ? 'menu-open' : '' }}">
                     <a href="#" class="nav-link {{ request()->is('visa-umrah*') ? 'active-nav' : '' }}">

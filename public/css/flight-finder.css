@@ -1,0 +1,208 @@
+/* Cheapest Flight Finder (/flight-finder) — search form, status and results. Loaded by its pages only. */
+
+.ff-page h4 { font-weight: 700; }
+.ff-help { color: #6b7280; font-size: 13px; }
+.ff-page .card-header .card-title { font-size: 1rem; font-weight: 700; }
+.ff-page label { font-weight: 600; font-size: 13px; margin-bottom: 3px; }
+.ff-page .form-text, .ff-muted { color: #6b7280; font-size: 12px; }
+.ff-req { color: #dc2626; }
+
+/* ---------- search form: a compact flight-search bar ---------- */
+.ff-narrow { max-width: 1240px; }
+.ff-search { border-radius: 16px; box-shadow: 0 1px 3px rgba(16, 24, 40, .08), 0 8px 24px rgba(16, 24, 40, .06); overflow: visible; }
+.ff-search > .card-body { padding: 14px 16px 12px; }
+
+/* trip type · passengers · cabin · currency */
+.ff-toprow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; }
+.ff-trip { display: inline-flex; background: #f3f4f6; border-radius: 999px; padding: 3px; }
+.ff-trip label { margin: 0; padding: 5px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #4b5563; cursor: pointer; user-select: none; }
+.ff-trip label.active { background: #fff; color: #1d4ed8; box-shadow: 0 1px 3px rgba(16, 24, 40, .15); }
+.ff-trip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.ff-trip label:focus-within { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.ff-dd { position: relative; }
+.ff-dd-btn, .ff-select { height: 32px; border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 0 10px; font-size: 13px; font-weight: 600; color: #374151; cursor: pointer; }
+.ff-dd-btn:hover, .ff-select:hover, .ff-dd-btn.active { background: #f3f4f6; }
+.ff-dd-btn.invalid { color: #b91c1c; }
+.ff-select { -webkit-appearance: none; -moz-appearance: none; appearance: none; padding-right: 22px;
+    background: transparent url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3e%3cpath fill='%236b7280' d='M0 0h10L5 6z'/%3e%3c/svg%3e") no-repeat right 8px center / 8px 5px; }
+.ff-select:hover { background-color: #f3f4f6; }
+
+/* popovers (dates, passengers) */
+.ff-pop { position: absolute; z-index: 1060; top: calc(100% + 6px); left: 0; display: none; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px;
+    box-shadow: 0 16px 40px rgba(16, 24, 40, .18); }
+.ff-pop.open { display: block; }
+.ff-pop.to-left { left: auto; right: 0; }
+.ff-pax-pop { width: 290px; padding: 12px 14px; }
+.ff-pax-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; }
+.ff-pax-row label { margin: 0; }
+.ff-stepper { display: inline-flex; align-items: center; gap: 6px; }
+.ff-stepper button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #d1d5db; background: #fff; color: #1d4ed8; font-size: 17px; font-weight: 700; line-height: 1; padding: 0; }
+.ff-stepper button:hover { background: #eff6ff; }
+.ff-stepper input { width: 34px; border: 0; text-align: center; font-weight: 700; font-size: 14px; -moz-appearance: textfield; background: transparent; }
+.ff-stepper input::-webkit-outer-spin-button, .ff-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ff-date-pop { width: 556px; max-width: calc(100vw - 24px); }
+.ff-date-pop .ff-picker { border: 0; background: transparent; padding: 12px 14px 4px; }
+.ff-pop-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 14px 12px; border-top: 1px solid #f3f4f6; }
+
+/* the bar: From ⇄ To · Depart · Return */
+.ff-bar { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.ff-field { position: relative; flex: 1 1 170px; min-width: 0; border: 1px solid #d1d5db; border-radius: 12px; padding: 6px 12px 5px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.ff-field:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
+.ff-field > label { display: block; margin: 0; font-size: 11px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .4px; }
+.ff-field .ff-code { width: 100%; border: 0; outline: 0; padding: 0; font-size: 18px; font-weight: 700; color: #111827; background: transparent; text-transform: uppercase; letter-spacing: .5px; }
+.ff-field .ff-code::placeholder { text-transform: none; font-weight: 500; font-size: 15px; letter-spacing: 0; color: #9ca3af; }
+.ff-field .ff-airport-name { margin-top: 0; min-height: 16px; font-size: 11.5px; }
+.ff-place { flex-basis: 200px; }
+.ff-when { flex: 1 1 165px; }
+.ff-date-btn { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 1px 0 0; font-size: 15px; font-weight: 700; color: #111827; min-height: 39px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ff-date-btn:focus { outline: 0; }
+.ff-date-btn .ff-placeholder { color: #9ca3af; font-weight: 500; }
+.ff-date-n { display: block; font-size: 11.5px; font-weight: 600; color: #2563eb; }
+.ff-swap { flex: none; align-self: center; width: 36px; height: 36px; margin: 0 -18px; z-index: 2; border-radius: 999px; border: 1px solid #d1d5db; background: #fff; color: #4b5563; padding: 0; }
+.ff-swap:hover { background: #eff6ff; color: #1d4ed8; }
+
+/* nearby airports */
+.ff-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 4px 6px; min-height: 36px; background: #f8fafc; }
+.ff-tags-label { font-size: 11px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .4px; padding: 0 4px; }
+.ff-tags .ff-ac { flex: 1 1 100px; }
+.ff-tags .ff-ac input { border: 0; box-shadow: none; min-height: 26px; padding: 2px 4px; background: transparent; }
+.ff-tags.full .ff-ac { display: none; }
+.ff-suggest { margin-top: 3px; font-size: 12px; color: #6b7280; min-height: 16px; }
+.ff-suggest button { border: 1px dashed #93c5fd; background: #eff6ff; color: #1d4ed8; border-radius: 999px; padding: 0 8px; margin: 0 3px 3px 0; font-size: 12px; font-weight: 600; }
+
+/* airport autocomplete */
+.ff-ac { position: relative; }
+.ff-ac .form-control.ff-code { text-transform: uppercase; font-weight: 700; letter-spacing: .5px; }
+.ff-ac .form-control.ff-code::placeholder { text-transform: none; font-weight: 400; letter-spacing: 0; }
+#ffInclude::placeholder, #ffExclude::placeholder { text-transform: none; }   /* "e.g. IB, BA", not "E.G. IB, BA" */
+.ff-ac-list { position: absolute; z-index: 1070; left: 0; right: 0; top: calc(100% + 2px); background: #fff; border: 1px solid #e5e7eb;
+    border-radius: 10px; box-shadow: 0 10px 30px rgba(16, 24, 40, .14); max-height: 320px; overflow-y: auto; display: none;
+    min-width: 300px; max-width: calc(100vw - 24px); }
+.ff-ac-list.open { display: block; }
+.ff-ac-list.to-left { left: auto; right: 0; }
+.ff-field .ff-ac-list { top: calc(100% + 26px); left: -13px; }   /* under the whole field box */
+.ff-field .ff-ac-list.to-left { left: auto; right: -13px; }
+.ff-ac-item { display: flex; gap: 10px; align-items: baseline; padding: 7px 12px; cursor: pointer; font-size: 13px; }
+.ff-ac-item:hover, .ff-ac-item.active { background: #eff6ff; }
+.ff-ac-item .c { font-weight: 700; width: 36px; flex: none; color: #1d4ed8; }
+.ff-ac-item .n { color: #374151; }
+.ff-ac-item .k { margin-left: auto; color: #9ca3af; font-size: 11px; }
+.ff-airport-name { display: block; min-height: 17px; margin-top: 3px; font-size: 12px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* multi-city: one line per flight */
+.ff-leg { margin-bottom: 8px; }
+.ff-leg .ff-bar { flex-wrap: nowrap; align-items: center; }
+.ff-leg-title { flex: none; width: 24px; height: 24px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ff-leg-remove { flex: none; width: 32px; height: 32px; border-radius: 999px; border: 0; background: transparent; color: #9ca3af; }
+.ff-leg-remove:hover { background: #fef2f2; color: #dc2626; }
+.ff-leg-opts { display: none; flex-wrap: wrap; gap: 6px 18px; padding: 6px 0 2px 32px; }
+.ff-more-open .ff-leg-opts { display: flex; }
+.ff-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #4b5563; white-space: nowrap; }
+.ff-inline .form-control, .ff-inline .custom-select { width: auto; min-width: 64px; }
+.ff-inline .input-group { width: auto; flex-wrap: nowrap; }
+.ff-inline .input-group .form-control { width: 70px; }
+
+/* options · size · search */
+.ff-actionrow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; margin-top: 10px; }
+.ff-actionrow .custom-control-label { font-weight: 600; font-size: 13px; padding-top: 1px; }
+.ff-more-btn { font-weight: 600; font-size: 13px; color: #374151; text-decoration: none !important; }
+.ff-more-btn:hover { color: #1d4ed8; }
+.ff-more-open .ff-more-btn .fa-caret-down { transform: rotate(180deg); }
+#ffMoreCount { color: #2563eb; }
+.ff-go { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.ff-size { font-size: 13px; color: #374151; text-align: right; }
+.ff-size b { font-size: 14px; color: #111827; }
+.ff-size.over { color: #b91c1c; font-weight: 600; }
+.ff-size .ff-short { color: #b91c1c; font-weight: 700; }
+.ff-submit { border-radius: 999px; padding: 8px 26px; font-weight: 700; font-size: 15px; white-space: nowrap; box-shadow: 0 4px 12px rgba(37, 99, 235, .3); }
+.ff-more { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #f3f4f6; }
+.ff-more-open .ff-more { display: block; }
+.ff-more .form-group { margin-bottom: 10px; }
+.ff-more .form-group > label { display: block; }
+.ff-select { width: auto; max-width: 190px; }
+
+/* chips */
+.ff-chip { display: inline-flex; align-items: center; gap: 4px; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.ff-chip button { border: 0; background: transparent; color: #6366f1; font-size: 15px; line-height: 1; padding: 0 4px; cursor: pointer; }
+.ff-chip button:hover { color: #dc2626; }
+
+/* multi-date picker */
+.ff-picker { display: flex; flex-wrap: wrap; gap: 12px 16px; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px; background: #fcfcfd; }
+.ff-cal { position: relative; flex: 0 1 auto; }
+.ff-cal-nav { position: absolute; left: 0; right: 0; top: -2px; display: flex; justify-content: space-between; pointer-events: none; }
+.ff-cal-nav .btn { pointer-events: auto; width: 30px; height: 30px; padding: 0; border-radius: 8px; font-size: 18px; line-height: 1; }
+.ff-months { display: flex; flex-wrap: wrap; gap: 18px; }
+.ff-month { width: 238px; }
+.ff-month-title { text-align: center; font-weight: 700; font-size: 13.5px; height: 28px; line-height: 28px; }
+.ff-grid { display: grid; grid-template-columns: repeat(7, 34px); gap: 0; }
+.ff-grid .wd { text-align: center; font-size: 11px; color: #9ca3af; font-weight: 600; height: 22px; line-height: 22px; }
+.ff-day { width: 34px; height: 32px; border: 0; background: transparent; border-radius: 8px; font-size: 13px; color: #111827; cursor: pointer; }
+.ff-day:hover:not(:disabled) { background: #dbeafe; }
+.ff-day.today { box-shadow: inset 0 0 0 1px #93c5fd; }
+.ff-day.sel { background: #2563eb; color: #fff; font-weight: 700; }
+.ff-day:disabled { color: #d1d5db; cursor: default; }
+.ff-side { flex: 1 1 220px; min-width: 220px; display: flex; flex-direction: column; gap: 6px; }
+.ff-side input[type=date] { min-height: 30px; max-width: 150px; }
+.ff-chips { display: flex; flex-wrap: wrap; gap: 5px; align-content: flex-start; max-height: 96px; overflow-y: auto; }
+.ff-count { color: #4b5563; font-size: 12.5px; }
+.ff-count.full { color: #b45309; font-weight: 600; }
+.ff-range-msg { min-height: 0; }
+.ff-range-msg:not(:empty) { min-height: 16px; }
+
+@media (max-width: 767.98px) {
+    .ff-swap { margin: -14px auto; transform: rotate(90deg); }
+    .ff-place { flex-basis: 100%; }
+    .ff-leg .ff-bar { flex-wrap: wrap; }
+    .ff-go { width: 100%; justify-content: space-between; }
+    .ff-size { text-align: left; }
+}
+@media (max-width: 639.98px) {
+    .ff-date-pop.open { position: fixed; left: 8px; right: 8px; top: 64px; width: auto; max-height: calc(100vh - 80px); overflow-y: auto; }
+}
+
+/* ---------- status + results ---------- */
+.ff-banner { border-radius: 12px; font-weight: 600; }
+.ff-progress { height: 14px; border-radius: 999px; background: #e5e7eb; }
+.ff-progress .progress-bar { border-radius: 999px; background: #2563eb; transition: width .4s; }
+.ff-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; color: #4b5563; font-size: 13px; }
+.ff-meta b { color: #111827; }
+
+.ff-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.ff-card { border-radius: 14px; border: 2px solid #e5e7eb; background: #fff; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.ff-card.cheapest { border-color: #10b981; }
+.ff-card.best { border-color: #6366f1; }
+.ff-card .tag { display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; padding: 3px 10px; border-radius: 999px; color: #fff; }
+.ff-card.cheapest .tag { background: #059669; }
+.ff-card.best .tag { background: #4f46e5; }
+.ff-price { font-size: 30px; font-weight: 800; line-height: 1.1; color: #111827; }
+.ff-price small { font-size: 13px; font-weight: 600; color: #6b7280; }
+.ff-dir { border-top: 1px dashed #e5e7eb; padding-top: 8px; }
+.ff-dir-head { font-size: 12.5px; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: .3px; }
+.ff-leg-line { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; color: #111827; white-space: nowrap; }
+.ff-leg-line .lay { color: #b45309; font-family: Inter, sans-serif; }
+.ff-note { font-size: 12.5px; color: #92400e; background: #fffbeb; border-radius: 8px; padding: 5px 8px; }
+.ff-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #f3f4f6; color: #374151; white-space: nowrap; }
+.ff-badge.serpapi { background: #eff6ff; color: #1d4ed8; }
+.ff-badge.estimate { background: #fff7ed; color: #c2410c; }
+
+.ff-table td, .ff-table th { white-space: nowrap; font-size: 13px; }
+.ff-table td.dates { font-weight: 600; }
+.ff-table .price { font-weight: 800; font-size: 14.5px; }
+.ff-table .sub { display: block; font-size: 11.5px; color: #6b7280; font-weight: 500; }
+.ff-actions { white-space: nowrap; }
+.ff-details-btn { padding: 0 6px; font-size: 12px; }
+.ff-child { background: #f9fafb; padding: 8px 12px; }
+
+.ff-grid-table { border-collapse: separate; border-spacing: 3px; }
+.ff-grid-table th { font-size: 11.5px; color: #6b7280; font-weight: 700; text-align: center; white-space: nowrap; padding: 2px 6px; }
+.ff-grid-table td { min-width: 74px; text-align: center; font-size: 12.5px; font-weight: 600; border-radius: 8px; padding: 6px 4px; background: #f9fafb; color: #374151; }
+.ff-grid-table td.none { background: transparent; color: #d1d5db; font-weight: 400; }
+.ff-grid-table td.noprice { background: #f3f4f6; color: #9ca3af; font-weight: 500; font-size: 11px; }
+.ff-grid-table td.near { background: #d1fae5; color: #065f46; }
+.ff-grid-table td.min { background: #059669; color: #fff; }
+.ff-grid-table td small { display: block; font-size: 10px; font-weight: 500; opacity: .8; }
+.ff-airport-change { margin-left: 6px; padding: 0 6px; border-radius: 4px; background: #fef2f2; color: #b91c1c; font-weight: 600; font-size: 11.5px; }
+
+/* ---------- settings ---------- */
+.ff-key-saved { margin-left: 6px; font-size: 12px; font-weight: 600; color: #047857; }
+.ff-key-input .form-control { font-family: ui-monospace, Menlo, Consolas, monospace; }
